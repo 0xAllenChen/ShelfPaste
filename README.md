@@ -1,49 +1,184 @@
-# ShelfPaste
+<div align="center">
+  <img src="Resources/Preview/AppIcon.png" alt="ShelfPaste App Icon" width="96" height="96" />
+  <h1>ShelfPaste</h1>
+  <p><strong>A fast, local-first macOS clipboard manager with visual history cards, pinboards, on-device OCR search, and a sequential paste stack.</strong></p>
 
-为 macOS 编写的本地剪贴板管理器。点击菜单栏的剪贴板图标或按 **⇧⌘V**，屏幕底部会展开最近复制的项目。按 **← / →** 选择，按 **Return** 或双击即可使用该项目。
+  <p>
+    <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  </p>
 
-![使用示例内容展示的底部卡片面板](Resources/Preview/Clipboard.png)
+  <p>
+    <img src="https://img.shields.io/badge/macOS-14%2B-0071E3?logo=apple&logoColor=white" alt="macOS 14+" />
+    <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
+    <img src="https://img.shields.io/badge/Dependencies-Zero-2EA043" alt="Zero Dependencies" />
+    <img src="https://img.shields.io/badge/Storage-100%25%20Local-6E40C9" alt="100% Local" />
+  </p>
 
-## 安装与首次使用
+  <p>
+    <a href="https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip">Download for Apple Silicon</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#keyboard-shortcuts">Shortcuts</a> ·
+    <a href="#privacy--local-data">Privacy</a>
+  </p>
+</div>
 
-Apple 芯片的 Mac 可以直接[下载安装包](Downloads/ShelfPaste-macOS-arm64.zip)，解压后将 ShelfPaste 拖入「应用程序」。
+<br />
 
-如需自行编译，在本仓库根目录运行 `./scripts/build.sh`，将生成的 `dist/ShelfPaste.app` 拖入「应用程序」后打开。可在 macOS 14 及以上版本使用。构建需要 Swift 5.9 或更新的 Apple 开发者工具，测试需要带 Swift Testing 的 Swift 6 工具链。打包脚本默认使用本机临时签名，可以通过 `CODE_SIGN_IDENTITY` 指定自己的签名身份。
+<p align="center">
+  <img src="Resources/Preview/Clipboard.png" alt="ShelfPaste bottom clipboard shelf showing text, image, link, and color cards" width="100%" />
+</p>
 
-首次打开时可设置唤起快捷键、保留时长和直接粘贴权限。完成引导后，复制一段文本，再打开面板查看。直接粘贴到其他应用需要在「系统设置 → 隐私与安全性 → 辅助功能」中允许 ShelfPaste。未授权时，Return 和双击会把所选内容放回系统剪贴板，在目标应用中按 **⌘V** 即可。若 macOS 询问是否允许读剪贴板，请允许以启用自动记录。
+Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or click the menu bar icon) from any app to slide open a visual shelf of everything you've copied. Pick a card with <kbd>←</kbd> / <kbd>→</kbd> or <kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd>, and press <kbd>Return</kbd> or double-click to paste right back into your active app.
 
-如果原版 Paste 已占用快捷键，可用菜单栏图标打开面板，从「… → 设置 → 快捷键」录制另一组组合键。右键点击菜单栏图标也可以打开设置。
+Built natively in SwiftUI & AppKit with **zero third-party dependencies** and **100% offline storage**.
 
-## 常用操作
+> **Note on UI Language:** The in-app interface is currently in Simplified Chinese, while visual card previews, icons, and standard macOS shortcuts keep daily workflows intuitive.
 
-| 操作 | 快捷键或手势 |
+---
+
+## Highlights
+
+- **Visual Bottom Shelf** — Horizontal card layout grouped by source app color & icon. Supports plain & rich text (RTF/RTFD/HTML), links, images, hex colors (`#RGB` / `#RRGGBB` / `#RRGGBBAA`), files, and PDFs. Drag the top edge to resize or collapse into **Compact Mode**.
+- **Pinboards (`收藏板`)** — Organize frequently used snippets, links, and assets into color-coded boards. Drag cards to pin or reorder; pinned clips stay safe even after history retention expires.
+- **Instant Search & On-Device OCR** — Just start typing (or press <kbd>⌘</kbd><kbd>F</kbd>) to search across history and all pinboards. Filter by content type, source app, or date range (1 / 7 / 30 days). Apple Vision OCR indexes text inside newly copied images locally and lets you extract it.
+- **Sequential Paste Stack (`粘贴堆栈`)** — Queue multiple clips and paste them one by one with <kbd>⌘</kbd><kbd>V</kbd>, reorder via drag-and-drop, reverse order, toggle plain text, or paste everything at once with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>.
+- **Fast Editing & Preview** — Quick Look any card with <kbd>Space</kbd> (including sandboxed web preview for links), rename (<kbd>⌘</kbd><kbd>R</kbd>), edit text or rotate/OCR images (<kbd>⌘</kbd><kbd>E</kbd>), create new text snippets (<kbd>⌘</kbd><kbd>N</kbd>), and undo edits/deletions (<kbd>⌘</kbd><kbd>Z</kbd>).
+- **Privacy First** — Zero network telemetry. Automatically skips concealed, transient, auto-generated, and 1Password pasteboard items, plus a customizable per-app ignore list and one-key recording pause (<kbd>⌘</kbd><kbd>T</kbd>).
+
+---
+
+## Screenshots
+
+### Search Bar & Quick-Paste Badges (<kbd>⌘</kbd><kbd>1</kbd>–<kbd>⌘</kbd><kbd>9</kbd>)
+Hold <kbd>⌘</kbd> to display numbered quick-paste badges on the first nine items; press <kbd>⌘</kbd><kbd>F</kbd> again inside search to filter by content type, source app, or date range.
+
+<p align="center">
+  <img src="Resources/Preview/Search.png" alt="Search bar with filter toggle and quick-paste badges" width="100%" />
+</p>
+
+### Compact Mode
+Drag the top edge of the shelf down below 216 pt to hide card headers and scan more clips in less screen space.
+
+<p align="center">
+  <img src="Resources/Preview/Compact.png" alt="Compact strip mode hiding card headers" width="88%" />
+</p>
+
+### Floating Paste Stack (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd>)
+Copy items into an always-on-top floating queue, drag to reorder, reverse, or paste sequentially into forms and documents.
+
+<p align="center">
+  <img src="Resources/Preview/Stack.png" alt="Floating Paste Stack window with queued clips" width="320" />
+</p>
+
+---
+
+## Quick Start
+
+### Requirements
+- **macOS 14 (Sonoma)** or later
+- Building from source requires **Swift 5.9+** (Xcode or Apple Command Line Tools); running tests requires **Swift 6** with Swift Testing
+
+### Option 1: Direct Download (Apple Silicon)
+
+1. Download the latest prebuilt archive: **[ShelfPaste-macOS-arm64.zip](https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip)** (`Downloads/ShelfPaste-macOS-arm64.zip`).
+2. Unzip it and drag **`ShelfPaste.app`** into your **`/Applications`** folder.
+3. Open **ShelfPaste**.
+
+> **First-launch Gatekeeper note:** Because the prebuilt app uses ad-hoc signing (`codesign --sign -`), macOS may warn that the developer cannot be verified on first launch. Right-click `ShelfPaste.app` → **Open** (or go to **System Settings → Privacy & Security → Open Anyway**), or run:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/ShelfPaste.app
+> ```
+
+### Option 2: Build from Source (Apple Silicon & Intel)
+
+```bash
+git clone https://github.com/0xAllenChen/ShelfPaste.git
+cd ShelfPaste
+./scripts/build.sh
+```
+
+Then drag `dist/ShelfPaste.app` into `/Applications` and launch it.
+
+> You can sign with your own developer certificate by passing `CODE_SIGN_IDENTITY`:
+> ```bash
+> CODE_SIGN_IDENTITY="Developer ID Application: Your Name" ./scripts/build.sh
+> ```
+
+---
+
+## First-Time Setup
+
+When you launch ShelfPaste for the first time, a 3-step onboarding window walks you through:
+
+1. **Activation Shortcut** — Default is <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>. If another clipboard app (such as Paste) already occupies it, record a different shortcut right away, or open **Menu Bar Icon → Right-click → Settings (`设置…`) → Shortcuts (`快捷键`)** later.
+2. **History Retention** — Choose how long history is kept (`1`, `7`, `30`, `90`, `365` days, or `Forever`). Items pinned to any pinboard are never expired.
+3. **Direct Paste Permission (Optional)** — Grant Accessibility access in **System Settings → Privacy & Security → Accessibility** so <kbd>Return</kbd> or double-clicking pastes directly into your previous cursor position. Without it, ShelfPaste still works smoothly by copying the selected item back to the system clipboard so you can press <kbd>⌘</kbd><kbd>V</kbd>.
+
+If macOS prompts to allow reading from the clipboard, click **Allow** to enable automatic history recording.
+
+---
+
+## Keyboard Shortcuts
+
+| Action | Shortcut / Gesture |
 | --- | --- |
-| 显示或收起剪贴板 | ⇧⌘V / Esc |
-| 选中、扩展选择、跳到首尾 | ← / →、⇧← / ⇧→、⌘↑ / ⌘↓ |
-| 粘贴 / 纯文本粘贴 | Return / ⇧Return |
-| 粘贴前九项 | ⌘1 至 ⌘9，按住 ⇧ 可转成纯文本 |
-| 拷贝选中项目 | ⌘C |
-| 搜索 / 显示筛选 | 直接输入 / ⌘F，再按 ⌘F |
-| 快速查看 / 打开链接或文件 | 空格 / ⌘O |
-| 重命名 / 编辑 / 新建文本 | ⌘R / ⌘E / ⌘N |
-| 新建收藏板 / 切换收藏板 | ⇧⌘N / ⌘← 或 ⌘→ |
-| 加入收藏板 | 拖到收藏板标签，或右键选择「固定到收藏板」 |
-| 删除 / 撤销上一次编辑 | Delete / ⌘Z |
-| 开启粘贴堆栈 / 全部粘贴 | ⇧⌘C / ⌃⌥⌘V |
-| 暂停或恢复记录 | ⌘T |
+| Show / hide clipboard shelf | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> / <kbd>Esc</kbd> |
+| Select card / extend selection | <kbd>←</kbd> <kbd>→</kbd> / <kbd>⇧</kbd><kbd>←</kbd> <kbd>⇧</kbd><kbd>→</kbd> (or <kbd>⇧</kbd> / <kbd>⌘</kbd> + Click) |
+| Jump to first / last card / select all | <kbd>⌘</kbd><kbd>↑</kbd> / <kbd>⌘</kbd><kbd>↓</kbd> / <kbd>⌘</kbd><kbd>A</kbd> |
+| Paste / paste as plain text | <kbd>Return</kbd> / <kbd>⇧</kbd><kbd>Return</kbd> (or double-click) |
+| Quick-paste first 9 items | <kbd>⌘</kbd><kbd>1</kbd> – <kbd>⌘</kbd><kbd>9</kbd> (add <kbd>⇧</kbd> for plain text) |
+| Copy selected item(s) without pasting | <kbd>⌘</kbd><kbd>C</kbd> |
+| Search / toggle filters | Just start typing or <kbd>⌘</kbd><kbd>F</kbd>, press <kbd>⌘</kbd><kbd>F</kbd> again for filters |
+| Switch focus between search & cards | <kbd>Tab</kbd> / <kbd>↓</kbd> |
+| Quick Look preview / open link or file | <kbd>Space</kbd> / <kbd>⌘</kbd><kbd>O</kbd> |
+| Rename / edit text or image / new text clip | <kbd>⌘</kbd><kbd>R</kbd> / <kbd>⌘</kbd><kbd>E</kbd> / <kbd>⌘</kbd><kbd>N</kbd> |
+| New pinboard / switch pinboards | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>N</kbd> / <kbd>⌘</kbd><kbd>←</kbd> <kbd>⌘</kbd><kbd>→</kbd> |
+| Pin to a pinboard | Drag card onto a pinboard tab, or right-click → Pin |
+| Delete item / undo last edit or deletion | <kbd>Delete</kbd> / <kbd>⌘</kbd><kbd>Z</kbd> |
+| Open Paste Stack / paste all stacked items | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> / <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> |
+| Pause / resume clipboard recording | <kbd>⌘</kbd><kbd>T</kbd> |
+| Open Settings | <kbd>⌘</kbd><kbd>,</kbd> (or right-click menu bar icon) |
 
-拖动面板上边缘可调整高度，缩小到紧凑模式后会隐藏卡片标题。搜索涵盖所有收藏板，支持按内容类型、来源应用及日期范围筛选。启用文字识别后，可以搜索新复制的图片中的文字。
+> **Tip:** Both vertical trackpad/mouse-wheel scrolling and horizontal scrolling scroll the card shelf smoothly. Modifier keys for Quick Paste and Plain Text Paste can be customized in **Settings → Shortcuts**.
 
-粘贴堆栈支持按复制顺序逐项粘贴、拖动排序、反转、单项移除和一次粘贴全部。授权直接粘贴后，堆栈打开时在目标应用中按 ⌘V 会使用队首项目。结束后会释放快捷键。
+---
 
-## 本地数据
+## Using the Paste Stack
 
-历史、收藏板与图片缩略图保存在 `~/Library/Application Support/ShelfPaste/`。可在设置中调整保留时长、忽略指定应用或关闭图片文字识别。系统标记为机密、临时或自动生成的剪贴板内容会跳过。文件项目保存其路径和剪贴板表示，原文件需保留在可访问位置。
+1. Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> from any app (or select cards in the shelf and press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd>) to open the floating **Paste Stack**.
+2. Keep copying items normally — each copy is appended to the stack (or prepended when **Reverse Order** is toggled). You can also drag cards or external files/text straight onto the stack window.
+3. With Direct Paste enabled, press <kbd>⌘</kbd><kbd>V</kbd> in your target app to pop and paste items one by one, or press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> to paste all items at once. Once empty, the stack closes and releases <kbd>⌘</kbd><kbd>V</kbd>.
 
-本项目独立实现了 Paste 风格的 Mac 界面和常用操作，应用图标为原创。当前仅支持本机，尚未实现 iCloud 多设备同步、共享收藏板和智能建议。
+---
 
-[Paste 官方 Mac 使用说明](https://pasteapp.io/help/paste-on-mac) · [官方快捷键参考](https://pasteapp.io/help/keyboard-shortcuts)
+## Privacy & Local Data
 
-## 测试
+- **Storage path:** `~/Library/Application Support/ShelfPaste/` (created with `0700` owner-only permissions).
+- **Sensitive items skipped automatically:** Pasteboard entries tagged with `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`, `org.nspasteboard.AutoGeneratedType`, `com.agilebits.onepassword`, or `de.petermaurer.TransientPasteboardType` are ignored.
+- **Per-app exclusions & OCR control:** Add ignored apps or disable on-device image OCR anytime in **Settings → Privacy**.
+- **File items:** Store file paths and pasteboard representations; the original files must remain at an accessible path on disk.
 
-运行 `./scripts/test.sh` 验证剪贴板格式、保留策略、收藏板、搜索、撤销、键盘选择和界面布局。测试使用具名临时剪贴板与临时历史目录。
+---
+
+## Development & Testing
+
+Run the automated test suite (covers clipboard round-trips, sensitive-type filtering, pinboards, retention expiry, search, undo, keyboard navigation, paste stack, and SwiftUI shelf layout using isolated temporary pasteboards and directories):
+
+```bash
+./scripts/test.sh
+```
+
+Regenerate all preview screenshots in `Resources/Preview/`:
+
+```bash
+SHELFPASTE_PREVIEW_DIR="$PWD/Resources/Preview" ./scripts/test.sh
+```
+
+---
+
+## Scope & Credits
+
+ShelfPaste is an independent, local-only macOS implementation inspired by Paste's bottom-shelf workflow and keyboard ergonomics, featuring an original app icon and zero external dependencies. Cloud features such as iCloud multi-device sync, shared pinboards, and smart suggestions are currently out of scope.
+
+Reference documentation from Paste: [Paste on Mac Help](https://pasteapp.io/help/paste-on-mac) · [Keyboard Shortcuts](https://pasteapp.io/help/keyboard-shortcuts)

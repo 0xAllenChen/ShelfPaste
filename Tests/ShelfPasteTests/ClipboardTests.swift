@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 import Testing
 @testable import ShelfPaste
@@ -82,26 +83,76 @@ private func isolatedLibrary() throws -> Library {
 }
 @Test @MainActor func imageAndShelfLayout() throws {
     let lib = try isolatedLibrary(); defer { try? FileManager.default.removeItem(at:lib.directory) }
-    let ctx = try #require(CGContext(data:nil,width:120,height:80,bitsPerComponent:8,bytesPerRow:480,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
-    ctx.setFillColor(NSColor.systemIndigo.cgColor); ctx.fill(CGRect(x:0,y:0,width:120,height:80))
+    // An original landscape fixture makes the image card distinguishable from a color swatch.
+    let ctx = try #require(CGContext(data:nil,width:600,height:400,bitsPerComponent:8,bytesPerRow:2400,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
+    let sky = try #require(CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:[
+        CGColor(srgbRed:0.98,green:0.79,blue:0.60,alpha:1),
+        CGColor(srgbRed:0.49,green:0.70,blue:0.78,alpha:1)
+    ] as CFArray,locations:[0,1]))
+    ctx.drawLinearGradient(sky,start:CGPoint(x:0,y:120),end:CGPoint(x:0,y:400),options:[.drawsBeforeStartLocation])
+    ctx.setFillColor(CGColor(srgbRed:1,green:0.91,blue:0.71,alpha:1))
+    ctx.fillEllipse(in:CGRect(x:374,y:243,width:72,height:72))
+    func ridge(_ color: CGColor, _ points: [CGPoint]) {
+        ctx.beginPath(); ctx.move(to:.zero)
+        ctx.addLines(between:points); ctx.addLine(to:CGPoint(x:600,y:0)); ctx.closePath()
+        ctx.setFillColor(color); ctx.fillPath()
+    }
+    ridge(CGColor(srgbRed:0.46,green:0.57,blue:0.62,alpha:1),
+          [CGPoint(x:0,y:145),CGPoint(x:104,y:214),CGPoint(x:156,y:195),CGPoint(x:267,y:279),CGPoint(x:390,y:180),CGPoint(x:481,y:233),CGPoint(x:600,y:171)])
+    ridge(CGColor(srgbRed:0.23,green:0.40,blue:0.43,alpha:1),
+          [CGPoint(x:0,y:117),CGPoint(x:121,y:175),CGPoint(x:215,y:147),CGPoint(x:306,y:188),CGPoint(x:427,y:107),CGPoint(x:545,y:168),CGPoint(x:600,y:151)])
+    ridge(CGColor(srgbRed:0.10,green:0.25,blue:0.27,alpha:1),
+          [CGPoint(x:0,y:73),CGPoint(x:98,y:126),CGPoint(x:228,y:79),CGPoint(x:353,y:106),CGPoint(x:472,y:55),CGPoint(x:600,y:112)])
     let image = try #require(ctx.makeImage())
     let png = try #require(NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]))
-    let id = try lib.capture(Payload(items:[[NSPasteboard.PasteboardType.png.rawValue:png]]),source:"预览",bundleID:"com.apple.Preview")
-    #expect(lib.index.clips[0].detail == "120 × 80")
+    let now = Date()
+    _ = try lib.capture(Payload(text:"#548C96"),source:"数码测色计",bundleID:"com.apple.DigitalColorMeter",now:now.addingTimeInterval(-780))
+    _ = try lib.capture(Payload(text:"https://example.org/trail"),source:"Safari",bundleID:"com.apple.Safari",now:now.addingTimeInterval(-420))
+    let id = try lib.capture(Payload(items:[[NSPasteboard.PasteboardType.png.rawValue:png]]),source:"预览",bundleID:"com.apple.Preview",now:now.addingTimeInterval(-180))
+    #expect(lib.index.clips[0].detail == "600 × 400")
     #expect(lib.thumbnail(id) != nil)
     #expect(try lib.payload(id).imageData == png)
-    _ = try lib.capture(Payload(text:"#548C96"),source:"数码测色计",bundleID:"com.apple.DigitalColorMeter")
-    _ = try lib.capture(Payload(text:"https://developer.apple.com/swift"),source:"Safari",bundleID:"com.apple.Safari")
-    _ = try lib.capture(Payload(text:"周一设计评审\n\n确认搜索和粘贴流程，整理下一版的交互细节。"),source:"备忘录",bundleID:"com.apple.Notes")
+    _ = try lib.capture(Payload(text:"周末徒步\n\n下载离线地图\n带上风衣和水"),source:"备忘录",bundleID:"com.apple.Notes",now:now)
     let state = ShelfState(lib)
     let hosting = NSHostingView(rootView:ShelfView(state:state,library:lib,resize:{_,_ in}))
-    let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:332),styleMask:.borderless,backing:.buffered,defer:false)
+    let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1102,height:332),styleMask:.borderless,backing:.buffered,defer:false)
     window.contentView = hosting; window.displayIfNeeded(); hosting.layoutSubtreeIfNeeded()
-    #expect(hosting.bounds.width == 1180 && hosting.bounds.height == 332)
+    #expect(hosting.bounds.width == 1102 && hosting.bounds.height == 332)
+    func render(_ view: some View, width: CGFloat, height: CGFloat, to fileURL: URL) throws {
+        let host = NSHostingView(rootView: view)
+        let win = NSWindow(contentRect:NSRect(x:0,y:0,width:width,height:height),styleMask:.borderless,backing:.buffered,defer:false)
+        win.isOpaque = false; win.backgroundColor = .clear
+        win.contentView = host; win.displayIfNeeded(); host.layoutSubtreeIfNeeded()
+        let rep = try #require(host.bitmapImageRepForCachingDisplay(in:host.bounds)); host.cacheDisplay(in:host.bounds,to:rep)
+        let rendered = try #require(rep.representation(using:.png,properties:[:]))
+        try rendered.write(to:fileURL)
+    }
     if let path = ProcessInfo.processInfo.environment["SHELFPASTE_RENDER_PATH"] {
         let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in:hosting.bounds)); hosting.cacheDisplay(in:hosting.bounds,to:rep)
         let rendered = try #require(rep.representation(using:.png,properties:[:]))
         try rendered.write(to:URL(fileURLWithPath:path))
+    }
+    if let dir = ProcessInfo.processInfo.environment["SHELFPASTE_PREVIEW_DIR"] {
+        let base = URL(fileURLWithPath:dir,isDirectory:true)
+        try render(ShelfView(state:state,library:lib,resize:{_,_ in}), width:1102, height:332, to:base.appendingPathComponent("Clipboard.png"))
+
+        let previousQuick = UserDefaults.standard.object(forKey:"quickModifier")
+        UserDefaults.standard.set(cmdKey,forKey:"quickModifier")
+        defer {
+            if let previousQuick { UserDefaults.standard.set(previousQuick,forKey:"quickModifier") }
+            else { UserDefaults.standard.removeObject(forKey:"quickModifier") }
+        }
+        let searchState = ShelfState(lib)
+        searchState.searching = true; searchState.quickKeys = true
+        try render(ShelfView(state:searchState,library:lib,resize:{_,_ in}), width:1102, height:332, to:base.appendingPathComponent("Search.png"))
+
+        let compactState = ShelfState(lib)
+        try render(ShelfView(state:compactState,library:lib,resize:{_,_ in}), width:896, height:186, to:base.appendingPathComponent("Compact.png"))
+
+        let stackState = ShelfState(lib)
+        stackState.stackOpen = true
+        stackState.stack = lib.index.clips.map(\.id)
+        try render(StackView(state:stackState,library:lib,remove:{ _ in }), width:300, height:290, to:base.appendingPathComponent("Stack.png"))
     }
 }
 
