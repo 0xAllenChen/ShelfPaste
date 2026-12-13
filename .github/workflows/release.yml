@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build macOS app bundle (arm64)
+        run: |
+          ./scripts/build.sh
+          cp dist/ShelfPaste-macOS.zip dist/ShelfPaste-macOS-arm64.zip
+          (cd dist && shasum -a 256 ShelfPaste-macOS-arm64.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          cat > release-notes.md <<'EOF'
+          ## ShelfPaste
+
+          A fast, local-first macOS clipboard manager with visual history cards, pinboards, on-device OCR search, and a sequential paste stack.
+
+          专为 macOS 打造的轻量级本地剪贴板管理器：底部可视化卡片、收藏板、离线图片 OCR 搜索与顺序粘贴堆栈。
+
+          ### Highlights / 更新亮点
+          - **Visual Bottom Shelf / 底部卡片面板**: Text (plain/RTF/HTML), links, images, hex colors, files, and PDFs, plus resizable Compact Mode.
+          - **Pinboards & Instant Search / 收藏板与即时搜索**: Color-coded pinboards, type/app/date filters, and on-device Apple Vision OCR search & text extraction.
+          - **Sequential Paste Stack / 顺序粘贴堆栈**: Queue items and paste sequentially (`⌘V`) or all at once (`⌃⌥⌘V`).
+          - **Built-in Quick Guide (`⌘/`) / 内置使用指南**: 3-step onboarding, in-app shortcut cheatsheet, and macOS 14–27 Direct Paste permission guidance.
+          - **100% Local & Privacy-First / 纯本地与隐私优先**: Zero third-party dependencies, zero network access, automatic password-manager filtering.
+
+          ### Installation / 安装说明
+          1. Download **`ShelfPaste-macOS-arm64.zip`** below (macOS 14+ on Apple Silicon; Intel Macs can build from source via `./scripts/build.sh`).
+          2. Unzip and drag **`ShelfPaste.app`** into **`/Applications`**.
+          3. On first launch (ad-hoc signed build), right-click `ShelfPaste.app` → **Open** (or run `xattr -dr com.apple.quarantine /Applications/ShelfPaste.app`).
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/ShelfPaste-macOS-arm64.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/ShelfPaste-macOS-arm64.zip dist/SHA256SUMS.txt \
+              --title "ShelfPaste $TAG" \
+              --notes-file release-notes.md
+          fi
