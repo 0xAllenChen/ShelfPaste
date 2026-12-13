@@ -25,8 +25,14 @@ struct ShelfView: View {
                             .font(.system(size: compact ? 22 : 32,weight: .light)).foregroundStyle(.secondary)
                         Text(state.filtered ? "没有匹配的项目" : (state.board == nil ? "剪贴板历史为空" : "收藏板为空"))
                             .font(.headline)
-                        if !compact { Text(state.filtered ? "试试其他关键词或移除筛选条件。" : (state.board == nil ? "在任意应用中复制文本、图像或文件，它们会出现在这里。" : "将历史项目拖到上方的收藏板即可保存。"))
-                                .font(.callout).foregroundStyle(.secondary) }
+                        if !compact {
+                            Text(state.filtered ? "试试其他关键词或移除筛选条件。" : (state.board == nil ? "在任意应用中按 ⌘C 复制文本、图像或文件，它们会自动出现在这里。" : "将历史项目拖到上方的收藏板即可长期保存。"))
+                                .font(.callout).foregroundStyle(.secondary)
+                            if !state.filtered && state.board == nil {
+                                Button("查看使用指南与快捷键…") { state.handle(.guide) }
+                                    .buttonStyle(.link).font(.callout).padding(.top,2)
+                            }
+                        }
                     }.frame(maxWidth: .infinity,maxHeight: .infinity)
                 } else {
                     let height = max(64,geo.size.height - (compact ? 62 : 80))
@@ -110,6 +116,7 @@ struct ShelfView: View {
                     Button("粘贴堆栈") { state.handle(.stack(state.selected)) }
                     Divider()
                     Button(state.paused ? "恢复记录" : "暂停记录") { state.handle(.pause) }
+                    Button("使用指南与快捷键…") { state.handle(.guide) }
                     Button("设置…") { state.handle(.settings) }
                     Divider(); Button("退出 ShelfPaste") { state.handle(.quit) }
                 } label: { Image(systemName:"ellipsis.circle").font(.system(size:17)) }

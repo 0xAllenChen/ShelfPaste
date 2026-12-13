@@ -228,3 +228,34 @@ private func isolatedLibrary() throws -> Library {
     #expect(opened.isEmpty)
     #expect(!fallbackAppOpened)
 }
+
+@Test @MainActor func guideAndSettingsViewsLayout() throws {
+    let lib = try isolatedLibrary(); defer { try? FileManager.default.removeItem(at:lib.directory) }
+    let suite = "ShelfPasteTest-" + UUID().uuidString
+    let prefs = try #require(UserDefaults(suiteName:suite)); defer { prefs.removePersistentDomain(forName:suite) }
+    let controller = AppController(defaults:prefs,clipboard:NSPasteboard.withUniqueName())
+    controller.library = lib; controller.state = ShelfState(lib)
+
+    let guideHost = NSHostingView(rootView:GuideView(controller:controller,state:controller.state,close:{}))
+    let guideSize = guideHost.fittingSize
+    #expect(guideSize.width >= 560 && guideSize.height > 300)
+
+    let settingsHost = NSHostingView(rootView:SettingsView(controller:controller,state:controller.state))
+    let settingsSize = settingsHost.fittingSize
+    #expect(settingsSize.width >= 520 && settingsSize.height >= 425)
+
+    if let dir = ProcessInfo.processInfo.environment["SHELFPASTE_GUIDE_PREVIEW_DIR"] {
+        let base = URL(fileURLWithPath:dir,isDirectory:true)
+        for (name, view, w, h) in [
+            ("Guide.png", AnyView(GuideView(controller:controller,state:controller.state,close:{}).background(Color(nsColor:.windowBackgroundColor))), guideSize.width, guideSize.height),
+            ("Settings.png", AnyView(SettingsView(controller:controller,state:controller.state)), settingsSize.width, settingsSize.height)
+        ] {
+            let host = NSHostingView(rootView:view)
+            let win = NSWindow(contentRect:NSRect(x:0,y:0,width:w,height:h),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+            win.contentView = host; win.displayIfNeeded(); host.layoutSubtreeIfNeeded()
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in:host.bounds)); host.cacheDisplay(in:host.bounds,to:rep)
+            let png = try #require(rep.representation(using:.png,properties:[:]))
+            try png.write(to:base.appendingPathComponent(name))
+        }
+    }
+}

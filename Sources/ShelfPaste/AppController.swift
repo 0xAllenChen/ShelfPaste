@@ -19,6 +19,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     var stackPanel: NSPanel?
     var auxiliary: NSWindow?
     var welcomeWindow: NSWindow?
+    var guideWindow: NSWindow?
     var target: NSRunningApplication?
     var timer: Timer?
     var accessibilityTimer: Timer?
@@ -96,7 +97,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc func statusClick() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            for (title,sel) in [("剪贴板历史",#selector(showShelf)),("设置…",#selector(settings)),(state.paused ? "恢复记录":"暂停记录",#selector(pause)),("退出 ShelfPaste",#selector(quit))] {
+            for (title,sel) in [("剪贴板历史",#selector(showShelf)),("使用指南与快捷键…",#selector(guide)),("设置…",#selector(settings)),(state.paused ? "恢复记录":"暂停记录",#selector(pause)),("退出 ShelfPaste",#selector(quit))] {
                 let item = menu.addItem(withTitle:title,action:sel,keyEquivalent:""); item.target = self
             }
             status.menu = menu; status.button?.performClick(nil); status.menu = nil
@@ -136,6 +137,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         if restore, let target, !target.isTerminated { target.activate(options:[]) }
     }
     @objc func settings() { showSettings() }
+    @objc func guide() { showGuide() }
     @objc func pause() { state.paused.toggle(); defaults.set(state.paused,forKey:"paused"); lastCount = clipboard.changeCount; updateStatus() }
     @objc func quit() { NSApp.terminate(nil) }
 
@@ -160,7 +162,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let deadline = Date().addingTimeInterval(120)
         let watcher = Timer(timeInterval:1.0,repeats:true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
-            let visible = (self.auxiliary?.isVisible == true) || (self.welcomeWindow?.isVisible == true)
+            let visible = (self.auxiliary?.isVisible == true) || (self.welcomeWindow?.isVisible == true) || (self.guideWindow?.isVisible == true)
             if self.refreshAccessibility() || !visible || Date() >= deadline {
                 timer.invalidate()
                 if self.accessibilityTimer === timer { self.accessibilityTimer = nil }
@@ -254,6 +256,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         case .pause: pause()
         case .quit: quit()
         case .settings: settings()
+        case .guide: guide()
         case let .preview(id): preview(id)
         case let .open(id):
             guard let p = try? library.payload(id) else { return }

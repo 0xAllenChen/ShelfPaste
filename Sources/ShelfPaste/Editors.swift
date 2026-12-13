@@ -125,7 +125,7 @@ extension AppController {
         if let window = auxiliary {
             shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); window.makeKeyAndOrderFront(nil); return
         }
-        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:375),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:520,height:425),styleMask:[.titled,.closable],backing:.buffered,defer:false)
         w.title = "ShelfPaste 设置"; w.isReleasedWhenClosed = false
         w.contentView = NSHostingView(rootView:SettingsView(controller:self,state:state))
         auxiliary = w; shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); w.center(); w.makeKeyAndOrderFront(nil)
@@ -174,14 +174,14 @@ struct SettingsView: View {
                 }
                 Toggle("直接粘贴到原应用",isOn:$direct).onChange(of:direct) { _,_ in controller.armStackPaste() }
                 if direct {
-                    LabeledContent("辅助功能权限") {
+                    LabeledContent("直接粘贴权限") {
                         if state.accessibilityTrusted {
                             Label("已授权",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
                         } else {
                             Button("打开授权设置…") { controller.openAccessibilitySettings() }
                         }
                     }
-                    Text("未授权时，选择的项目会拷贝到系统剪贴板，回到原应用按 ⌘V 即可粘贴。若已在系统设置中勾选但仍未生效，请先移除旧条目再重新添加。").font(.caption).foregroundStyle(.secondary)
+                    Text("仅用于模拟 ⌘V 自动粘贴，完全可选（未授权时回车会拷贝到剪贴板，切回原应用按 ⌘V 即可）。\nmacOS 14–26 位于「隐私与安全性 → 辅助功能」；新版 macOS 中已更名为「系统与 App 保护覆盖 / System & App Protection Override」，属系统正常改名。\n若更新应用后已勾选但仍未生效，请先点「-」移除旧条目再重新添加。").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 }
             }.tabItem { Label("通用",systemImage:"gearshape") }
             Form {
@@ -213,7 +213,7 @@ struct SettingsView: View {
                 }
             }.onChange(of:ignored) { _,v in UserDefaults.standard.set(v,forKey:"ignoredApps") }
                 .tabItem { Label("隐私",systemImage:"hand.raised") }
-        }.formStyle(.grouped).padding(12).frame(width:500,height:375)
+        }.formStyle(.grouped).padding(12).frame(width:520,height:425)
             .onAppear { controller.refreshAccessibility() }
             .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) { _ in controller.refreshAccessibility() }
     }

@@ -29,7 +29,7 @@ final class ShelfState: ObservableObject {
     var handle: (Action) -> Void = { _ in }
     enum Action {
         case paste([UUID], Bool), copy([UUID]), preview(UUID), edit(UUID), rename(UUID), open(UUID), newText
-        case boardEditor(Board?), deleteBoard(Board), settings, stack([UUID]), close, pause, quit
+        case boardEditor(Board?), deleteBoard(Board), settings, guide, stack([UUID]), close, pause, quit
         case popStack(Int), closeStack, undoStack, pasteAll, stackDropped([NSItemProvider])
     }
     init(_ library: Library) {

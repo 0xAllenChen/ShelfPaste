@@ -49,6 +49,7 @@ extension AppController {
             case "r": if let id = state.focus { rename(id) }
             case "o": if let id = state.focus { perform(.open(id)) }
             case ",": settings()
+            case "/", "?": guide()
             case "t": pause()
             default: return e
             }; return nil
