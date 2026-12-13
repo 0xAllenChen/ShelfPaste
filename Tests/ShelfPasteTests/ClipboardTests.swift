@@ -187,3 +187,44 @@ private func isolatedLibrary() throws -> Library {
     controller.pasteStack(at:0); #expect(board.string(forType:.string) == "First")
     controller.pasteStack(at:0); #expect(board.string(forType:.string) == "Second"); #expect(!controller.state.stackOpen)
 }
+
+@Test @MainActor func openAccessibilitySettingsRoutesAndFallsBack() throws {
+    let lib = try isolatedLibrary(); defer { try? FileManager.default.removeItem(at:lib.directory) }
+    let suite = "ShelfPasteTest-" + UUID().uuidString
+    let prefs = try #require(UserDefaults(suiteName:suite)); defer { prefs.removePersistentDomain(forName:suite) }
+    let controller = AppController(defaults:prefs,clipboard:NSPasteboard.withUniqueName())
+    controller.library = lib; controller.state = ShelfState(lib)
+    defer { controller.accessibilityTimer?.invalidate() }
+
+    var opened: [URL] = []
+    var fallbackAppOpened = false
+    let untrusted = controller.openAccessibilitySettings(
+        prompt: { false },
+        openURL: { url in opened.append(url); return true },
+        openSettingsApp: { fallbackAppOpened = true }
+    )
+    #expect(!untrusted)
+    #expect(!controller.state.accessibilityTrusted)
+    #expect(opened == [AppController.accessibilitySettingsURLs[0]])
+    #expect(!fallbackAppOpened)
+
+    opened.removeAll()
+    _ = controller.openAccessibilitySettings(
+        prompt: { false },
+        openURL: { url in opened.append(url); return false },
+        openSettingsApp: { fallbackAppOpened = true }
+    )
+    #expect(opened == AppController.accessibilitySettingsURLs)
+    #expect(fallbackAppOpened)
+
+    opened.removeAll(); fallbackAppOpened = false
+    let trusted = controller.openAccessibilitySettings(
+        prompt: { true },
+        openURL: { url in opened.append(url); return true },
+        openSettingsApp: { fallbackAppOpened = true }
+    )
+    #expect(trusted)
+    #expect(controller.state.accessibilityTrusted)
+    #expect(opened.isEmpty)
+    #expect(!fallbackAppOpened)
+}

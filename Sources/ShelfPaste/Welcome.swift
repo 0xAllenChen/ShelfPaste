@@ -7,7 +7,6 @@ struct WelcomeView: View {
     @ObservedObject var state: ShelfState
     @AppStorage("keepDays") var days = 30
     @ViewState private var stage = 0
-    @ViewState private var permitted = AXIsProcessTrusted()
     let titles = ["打开你的剪贴板","保留复制历史","直接粘贴到原应用"]
     var body: some View {
         VStack(spacing:18) {
@@ -41,10 +40,9 @@ struct WelcomeView: View {
                 } else {
                     VStack(spacing:10) {
                         Text("允许辅助功能后，回车或双击就能粘贴到原来的光标位置。")
-                        Button(permitted ? "已允许辅助功能" : "允许辅助功能…") {
-                            let args = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
-                            permitted = AXIsProcessTrustedWithOptions(args)
-                        }.disabled(permitted)
+                        Button(state.accessibilityTrusted ? "已允许辅助功能" : "打开授权设置…") {
+                            controller.openAccessibilitySettings()
+                        }.disabled(state.accessibilityTrusted)
                         Text("也可以先开始使用，再用 ⌘V 手动粘贴。").font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -57,12 +55,14 @@ struct WelcomeView: View {
                 }.keyboardShortcut(.defaultAction)
             }
         }.padding(26).frame(width:490,height:392)
-            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in permitted = AXIsProcessTrusted() }
+            .onAppear { controller.refreshAccessibility() }
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in controller.refreshAccessibility() }
     }
 }
 
 extension AppController {
     func welcome() {
+        refreshAccessibility()
         if let welcomeWindow { NSApp.activate(ignoringOtherApps:true); welcomeWindow.makeKeyAndOrderFront(nil); return }
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:490,height:392),styleMask:[.titled,.closable],backing:.buffered,defer:false)
         window.title = "欢迎使用 ShelfPaste"; window.isReleasedWhenClosed = false

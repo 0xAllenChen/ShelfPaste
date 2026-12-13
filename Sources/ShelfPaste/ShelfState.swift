@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Combine
 import UniformTypeIdentifiers
 
@@ -22,6 +23,7 @@ final class ShelfState: ObservableObject {
     @Published var reverseStack = false
     @Published var stackPlain = false
     @Published var shortcutWarning: String?
+    @Published var accessibilityTrusted = AXIsProcessTrusted()
     private var anchor: UUID?
     private var observer: AnyCancellable?
     var handle: (Action) -> Void = { _ in }

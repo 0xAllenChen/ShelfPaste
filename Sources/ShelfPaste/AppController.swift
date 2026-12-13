@@ -21,9 +21,11 @@ final class AppController: NSObject, NSApplicationDelegate {
     var welcomeWindow: NSWindow?
     var target: NSRunningApplication?
     var timer: Timer?
+    var accessibilityTimer: Timer?
     var lastCount = 0
     var localMonitor: Any?
     var focusObserver: NSObjectProtocol?
+    var activeObserver: NSObjectProtocol?
     var activationObserver: NSObjectProtocol?
     var lastExternal: NSRunningApplication?
     var stackUndo: [UUID]?
@@ -62,6 +64,9 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         focusObserver = NotificationCenter.default.addObserver(forName:NSApplication.didResignActiveNotification,object:nil,queue:.main) { [weak self] _ in
             self?.shelf.orderOut(nil)
+        }
+        activeObserver = NotificationCenter.default.addObserver(forName:NSApplication.didBecomeActiveNotification,object:nil,queue:.main) { [weak self] _ in
+            self?.refreshAccessibility()
         }
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { lastExternal = front }
         if defaults.bool(forKey:"didWelcome") { startRecording() } else { welcome() }
@@ -133,6 +138,64 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc func settings() { showSettings() }
     @objc func pause() { state.paused.toggle(); defaults.set(state.paused,forKey:"paused"); lastCount = clipboard.changeCount; updateStatus() }
     @objc func quit() { NSApp.terminate(nil) }
+
+    static let accessibilitySettingsURLs: [URL] = [
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+    ].compactMap(URL.init(string:))
+
+    @discardableResult
+    func refreshAccessibility() -> Bool {
+        let trusted = AXIsProcessTrusted()
+        if state?.accessibilityTrusted != trusted { state?.accessibilityTrusted = trusted }
+        if trusted {
+            accessibilityTimer?.invalidate(); accessibilityTimer = nil
+            armStackPaste()
+        }
+        return trusted
+    }
+
+    func watchAccessibility() {
+        accessibilityTimer?.invalidate()
+        let deadline = Date().addingTimeInterval(120)
+        let watcher = Timer(timeInterval:1.0,repeats:true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            let visible = (self.auxiliary?.isVisible == true) || (self.welcomeWindow?.isVisible == true)
+            if self.refreshAccessibility() || !visible || Date() >= deadline {
+                timer.invalidate()
+                if self.accessibilityTimer === timer { self.accessibilityTimer = nil }
+            }
+        }
+        accessibilityTimer = watcher
+        RunLoop.main.add(watcher,forMode:.common)
+    }
+
+    @discardableResult
+    func openAccessibilitySettings(
+        prompt: () -> Bool = {
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
+            return AXIsProcessTrustedWithOptions(options)
+        },
+        openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) },
+        openSettingsApp: () -> Void = {
+            let app = URL(fileURLWithPath:"/System/Applications/System Settings.app")
+            NSWorkspace.shared.openApplication(at:app,configuration:NSWorkspace.OpenConfiguration())
+        }
+    ) -> Bool {
+        let trusted = prompt()
+        if state?.accessibilityTrusted != trusted { state?.accessibilityTrusted = trusted }
+        if trusted {
+            armStackPaste()
+            return true
+        }
+        var opened = false
+        for url in Self.accessibilitySettingsURLs {
+            if openURL(url) { opened = true; break }
+        }
+        if !opened { openSettingsApp() }
+        watchAccessibility()
+        return false
+    }
 
     func poll() {
         if Date() >= nextPrune {

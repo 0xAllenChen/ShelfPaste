@@ -31,7 +31,7 @@ extension AppController {
     }
     func armStackPaste() {
         keys.unregister(.next); keys.unregister(.all)
-        guard state.stackOpen,!state.stack.isEmpty,AXIsProcessTrusted(),defaults.bool(forKey:"direct") else { return }
+        guard let state, state.stackOpen,!state.stack.isEmpty,AXIsProcessTrusted(),defaults.bool(forKey:"direct") else { return }
         if !keys.register(.next,code:kVK_ANSI_V,modifiers:cmdKey) { library.notice = "⌘V 已被占用。可双击堆栈项目粘贴。" }
         keys.register(.all,code:kVK_ANSI_V,modifiers:controlKey|optionKey|cmdKey)
     }
@@ -128,7 +128,7 @@ struct StackView: View {
                         }
                     }.padding(5)
                 }
-                if !AXIsProcessTrusted() || !UserDefaults.standard.bool(forKey:"direct") {
+                if !state.accessibilityTrusted || !UserDefaults.standard.bool(forKey:"direct") {
                     Text("双击拷贝一项，再到目标应用按 ⌘V").font(.caption).foregroundStyle(.secondary).padding(6)
                 }
             }

@@ -121,11 +121,14 @@ extension AppController {
         } catch { library.notice = error.localizedDescription }
     }
     func showSettings() {
-        if let window = auxiliary { NSApp.activate(ignoringOtherApps:true); window.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:330),styleMask:[.titled,.closable],backing:.buffered,defer:false)
-        w.title = "ShelfPaste 设置"; w.isReleasedWhenClosed = false; w.level = .floating
+        refreshAccessibility()
+        if let window = auxiliary {
+            shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); window.makeKeyAndOrderFront(nil); return
+        }
+        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:375),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+        w.title = "ShelfPaste 设置"; w.isReleasedWhenClosed = false
         w.contentView = NSHostingView(rootView:SettingsView(controller:self,state:state))
-        auxiliary = w; shelf.orderOut(nil); NSApp.activate(ignoringOtherApps:true); w.center(); w.makeKeyAndOrderFront(nil)
+        auxiliary = w; shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); w.center(); w.makeKeyAndOrderFront(nil)
     }
 }
 final class PreviewWindow: NSPanel {
@@ -169,13 +172,16 @@ struct SettingsView: View {
                     }
                     keepDays = new; controller.nextPrune = .distantPast; controller.poll()
                 }
-                Toggle("直接粘贴到原应用",isOn:$direct)
+                Toggle("直接粘贴到原应用",isOn:$direct).onChange(of:direct) { _,_ in controller.armStackPaste() }
                 if direct {
-                    LabeledContent("辅助功能权限") { Button(AXIsProcessTrusted() ? "已授权" : "打开授权设置…") {
-                        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
-                        _ = AXIsProcessTrustedWithOptions(options)
-                    } }
-                    Text("未授权时，选择的项目会拷贝到系统剪贴板，回到原应用按 ⌘V 即可粘贴。").font(.caption).foregroundStyle(.secondary)
+                    LabeledContent("辅助功能权限") {
+                        if state.accessibilityTrusted {
+                            Label("已授权",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
+                        } else {
+                            Button("打开授权设置…") { controller.openAccessibilitySettings() }
+                        }
+                    }
+                    Text("未授权时，选择的项目会拷贝到系统剪贴板，回到原应用按 ⌘V 即可粘贴。若已在系统设置中勾选但仍未生效，请先移除旧条目再重新添加。").font(.caption).foregroundStyle(.secondary)
                 }
             }.tabItem { Label("通用",systemImage:"gearshape") }
             Form {
@@ -207,6 +213,8 @@ struct SettingsView: View {
                 }
             }.onChange(of:ignored) { _,v in UserDefaults.standard.set(v,forKey:"ignoredApps") }
                 .tabItem { Label("隐私",systemImage:"hand.raised") }
-        }.formStyle(.grouped).padding(12).frame(width:500,height:345)
+        }.formStyle(.grouped).padding(12).frame(width:500,height:375)
+            .onAppear { controller.refreshAccessibility() }
+            .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) { _ in controller.refreshAccessibility() }
     }
 }
