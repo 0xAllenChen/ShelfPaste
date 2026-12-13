@@ -8,6 +8,7 @@
   </p>
 
   <p>
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest"><img src="https://img.shields.io/github/v/release/0xAllenChen/ShelfPaste?label=Release&color=0071E3" alt="最新版本" /></a>
     <img src="https://img.shields.io/badge/macOS-14%2B-0071E3?logo=apple&logoColor=white" alt="macOS 14+" />
     <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
     <img src="https://img.shields.io/badge/第三方依赖-0-2EA043" alt="零依赖" />
@@ -15,10 +16,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip">下载 Apple 芯片版</a> ·
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest/download/ShelfPaste-macOS-arm64.zip">下载最新 Release（Apple 芯片）</a> ·
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest">版本说明</a> ·
     <a href="#快速开始">快速开始</a> ·
     <a href="#30-秒快速上手">30 秒上手</a> ·
-    <a href="#界面预览">界面预览</a> ·
     <a href="#常用快捷键">常用快捷键</a> ·
     <a href="#常见问题与权限说明">常见问题</a>
   </p>
@@ -80,7 +81,7 @@
 
 ### 方式一：直接下载（Apple 芯片 Mac）
 
-1. 点击下载预编译包：**[ShelfPaste-macOS-arm64.zip](https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip)**（位于仓库 `Downloads/ShelfPaste-macOS-arm64.zip`）。
+1. 前往 **[GitHub Releases](https://github.com/0xAllenChen/ShelfPaste/releases/latest)** 下载 **`ShelfPaste-macOS-arm64.zip`**（[一键直链下载](https://github.com/0xAllenChen/ShelfPaste/releases/latest/download/ShelfPaste-macOS-arm64.zip)，附带 `SHA256SUMS.txt` 校验文件）。
 2. 解压后，将 **`ShelfPaste.app`** 拖入「**应用程序**」文件夹。
 3. 双击打开 **ShelfPaste**。
 

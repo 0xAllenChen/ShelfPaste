@@ -8,6 +8,7 @@
   </p>
 
   <p>
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest"><img src="https://img.shields.io/github/v/release/0xAllenChen/ShelfPaste?label=Release&color=0071E3" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-14%2B-0071E3?logo=apple&logoColor=white" alt="macOS 14+" />
     <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
     <img src="https://img.shields.io/badge/Dependencies-Zero-2EA043" alt="Zero Dependencies" />
@@ -15,10 +16,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip">Download for Apple Silicon</a> ·
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest/download/ShelfPaste-macOS-arm64.zip">Download Latest Release (Apple Silicon)</a> ·
+    <a href="https://github.com/0xAllenChen/ShelfPaste/releases/latest">Release Notes</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#30-second-walkthrough">30-Second Guide</a> ·
-    <a href="#screenshots">Screenshots</a> ·
     <a href="#keyboard-shortcuts">Shortcuts</a> ·
     <a href="#faq--permissions">FAQ</a>
   </p>
@@ -82,7 +83,7 @@ Copy items into an always-on-top floating queue, drag to reorder, reverse, or pa
 
 ### Option 1: Direct Download (Apple Silicon)
 
-1. Download the latest prebuilt archive: **[ShelfPaste-macOS-arm64.zip](https://github.com/0xAllenChen/ShelfPaste/raw/main/Downloads/ShelfPaste-macOS-arm64.zip)** (`Downloads/ShelfPaste-macOS-arm64.zip`).
+1. Download **`ShelfPaste-macOS-arm64.zip`** from **[GitHub Releases](https://github.com/0xAllenChen/ShelfPaste/releases/latest)** ([direct download](https://github.com/0xAllenChen/ShelfPaste/releases/latest/download/ShelfPaste-macOS-arm64.zip), with `SHA256SUMS.txt` included).
 2. Unzip it and drag **`ShelfPaste.app`** into your **`/Applications`** folder.
 3. Open **ShelfPaste**.
 
