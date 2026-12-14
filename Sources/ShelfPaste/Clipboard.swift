@@ -5,15 +5,9 @@ import UniformTypeIdentifiers
 
 enum ClipKind: String, CaseIterable, Codable {
     case text, link, image, file, color, pdf
-    var label: String {
-        switch self {
-        case .text: return "文本"
-        case .link: return "链接"
-        case .image: return "图像"
-        case .file: return "文件"
-        case .color: return "颜色"
-        case .pdf: return "PDF"
-        }
+    var label: String { label(for: L10n.current()) }
+    func label(for language: ResolvedLanguage) -> String {
+        L10n.clipKind(self, language)
     }
     var symbol: String {
         switch self {
@@ -161,7 +155,25 @@ struct Clip: Codable, Identifiable, Equatable {
     var name: String?
     var recognizedText: String?
     var inHistory = true
-    var title: String { name ?? kind.label }
+    var title: String { title(for: L10n.current()) }
+    func title(for language: ResolvedLanguage) -> String { name ?? kind.label(for: language) }
+    func localizedDetail(for language: ResolvedLanguage) -> String {
+        switch kind {
+        case .file:
+            let count = text.split(separator: "\n", omittingEmptySubsequences: true).count
+            if count > 1 { return L10n.fileCount(count, language) }
+            return detail
+        case .image:
+            if detail.isEmpty || detail == "图像" || detail == "Image" { return kind.label(for: language) }
+            return detail
+        case .link:
+            if detail.isEmpty || detail == "链接" || detail == "Link" { return kind.label(for: language) }
+            return detail
+        case .color: return detail
+        case .pdf: return L10n.pdfDocument(language)
+        case .text: return L10n.characterCount(text.count, language)
+        }
+    }
 
     init(_ payload: Payload, source: String, bundleID: String, date: Date = Date()) {
         self.date = date; self.source = source; self.bundleID = bundleID
@@ -170,16 +182,16 @@ struct Clip: Codable, Identifiable, Equatable {
         switch kind {
         case .file:
             text = payload.files.map(\.lastPathComponent).joined(separator: "\n")
-            detail = payload.files.count == 1 ? text : "\(payload.files.count) 个文件"
+            detail = payload.files.count == 1 ? text : L10n.fileCount(payload.files.count)
         case .image:
             if let data = payload.imageData, let src = CGImageSourceCreateWithData(data as CFData, nil),
                let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
                let w = props[kCGImagePropertyPixelWidth], let h = props[kCGImagePropertyPixelHeight] { detail = "\(w) × \(h)" }
-            else { detail = "图像" }
-        case .link: detail = payload.webURL?.host ?? "链接"
+            else { detail = L10n.clipKind(.image) }
+        case .link: detail = payload.webURL?.host ?? L10n.clipKind(.link)
         case .color: detail = text
-        case .pdf: detail = "PDF 文档"
-        case .text: detail = "\(text.count) 个字符"
+        case .pdf: detail = L10n.pdfDocument()
+        case .text: detail = L10n.characterCount(text.count)
         }
     }
 }

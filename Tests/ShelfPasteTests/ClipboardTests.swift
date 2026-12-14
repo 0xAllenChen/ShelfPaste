@@ -205,6 +205,10 @@ private func isolatedLibrary() throws -> Library {
     )
     #expect(!untrusted)
     #expect(!controller.state.accessibilityTrusted)
+    #if APP_STORE
+    #expect(opened.isEmpty)
+    #expect(!fallbackAppOpened)
+    #else
     #expect(opened == [AppController.accessibilitySettingsURLs[0]])
     #expect(!fallbackAppOpened)
 
@@ -227,6 +231,7 @@ private func isolatedLibrary() throws -> Library {
     #expect(controller.state.accessibilityTrusted)
     #expect(opened.isEmpty)
     #expect(!fallbackAppOpened)
+    #endif
 }
 
 @Test @MainActor func guideAndSettingsViewsLayout() throws {
@@ -257,5 +262,104 @@ private func isolatedLibrary() throws -> Library {
             let png = try #require(rep.representation(using:.png,properties:[:]))
             try png.write(to:base.appendingPathComponent(name))
         }
+    }
+}
+
+@Test @MainActor func localizationAndLanguageSwitching() throws {
+    #expect(L10n.resolve(.system, preferredLanguages: ["en-US"]) == .english)
+    #expect(L10n.resolve(.system, preferredLanguages: ["zh-Hans-CN", "en-US"]) == .chineseSimplified)
+    #expect(L10n.resolve(.system, preferredLanguages: ["fr-FR"]) == .english)
+    #expect(L10n.resolve(.english, preferredLanguages: ["zh-Hans-CN"]) == .english)
+    #expect(L10n.resolve(.chineseSimplified, preferredLanguages: ["en-US"]) == .chineseSimplified)
+
+    let now = Date()
+    #expect(copyTime(now, now: now, language: .english) == "Just now")
+    #expect(copyTime(now, now: now, language: .chineseSimplified) == "刚刚")
+
+    let textClip = Clip(Payload(text: "Hello"), source: "Notes", bundleID: "com.apple.Notes", date: now)
+    #expect(textClip.title(for: .english) == "Text")
+    #expect(textClip.title(for: .chineseSimplified) == "文本")
+    #expect(textClip.localizedDetail(for: .english) == "5 characters")
+    #expect(textClip.localizedDetail(for: .chineseSimplified) == "5 个字符")
+
+    let singleChar = Clip(Payload(text: "A"), source: "Notes", bundleID: "com.apple.Notes", date: now)
+    #expect(singleChar.localizedDetail(for: .english) == "1 character")
+
+    let files = Payload(items: [
+        [NSPasteboard.PasteboardType.fileURL.rawValue: Data("file:///tmp/a.txt".utf8)],
+        [NSPasteboard.PasteboardType.fileURL.rawValue: Data("file:///tmp/b.txt".utf8)]
+    ])
+    let fileClip = Clip(files, source: "Finder", bundleID: "com.apple.finder", date: now)
+    #expect(fileClip.localizedDetail(for: .english) == "2 files")
+    #expect(fileClip.localizedDetail(for: .chineseSimplified) == "2 个文件")
+
+    let lib = try isolatedLibrary(); defer { try? FileManager.default.removeItem(at:lib.directory) }
+    let suite = "ShelfPasteTest-" + UUID().uuidString
+    let prefs = try #require(UserDefaults(suiteName:suite)); defer { prefs.removePersistentDomain(forName:suite) }
+    let controller = AppController(defaults:prefs,clipboard:NSPasteboard.withUniqueName())
+    controller.library = lib; controller.state = ShelfState(lib, language: .english)
+
+    controller.setLanguage(.english)
+    #expect(controller.state.resolvedLanguage == .english)
+    #expect(prefs.string(forKey: L10n.languageKey) == "en")
+
+    let enSettings = NSHostingView(rootView: SettingsView(controller: controller, state: controller.state)).fittingSize
+    #expect(enSettings.width >= 520 && enSettings.height >= 425)
+    let enGuide = NSHostingView(rootView: GuideView(controller: controller, state: controller.state, close: {})).fittingSize
+    #expect(enGuide.width >= 560 && enGuide.height > 300)
+
+    controller.setLanguage(.chineseSimplified)
+    #expect(controller.state.resolvedLanguage == .chineseSimplified)
+    #expect(prefs.string(forKey: L10n.languageKey) == "zh-Hans")
+}
+
+@Test func shortcutPrintableTitleFiltersGarbledScalars() {
+    #expect(Shortcut.printableTitle(forKeyCode: kVK_F5, characters: "\u{F708}") == "F5")
+    #expect(Shortcut.printableTitle(forKeyCode: kVK_Delete, characters: "\u{7F}") == "⌫")
+    #expect(Shortcut.printableTitle(forKeyCode: kVK_ForwardDelete, characters: "\u{F728}") == "⌦")
+    #expect(Shortcut.printableTitle(forKeyCode: kVK_Space, characters: " ") == "Space")
+    #expect(Shortcut.printableTitle(forKeyCode: kVK_ANSI_V, characters: "v") == "V")
+    #expect(Shortcut.printableTitle(forKeyCode: 999, characters: "\u{F704}") == nil)
+    #expect(Shortcut.printableTitle(forKeyCode: 999, characters: "\u{03}") == nil)
+}
+
+@Test func appIconIcnsAvoidsCorruptedLegacyPngSlots() throws {
+    let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+    let data = try Data(contentsOf: repoRoot.appendingPathComponent("Resources/AppIcon.icns"))
+    #expect(data.count > 8)
+    #expect(String(data: data.subdata(in: 0..<4), encoding: .ascii) == "icns")
+
+    func uint32BE(_ offset: Int) -> Int {
+        Int(data[offset]) << 24 | Int(data[offset + 1]) << 16 | Int(data[offset + 2]) << 8 | Int(data[offset + 3])
+    }
+
+    #expect(uint32BE(4) == data.count)
+    var chunks: [String: Data] = [:]
+    var offset = 8
+    while offset < data.count {
+        let tag = try #require(String(data: data.subdata(in: offset..<(offset + 4)), encoding: .ascii))
+        let size = uint32BE(offset + 4)
+        #expect(size >= 8 && offset + size <= data.count)
+        chunks[tag] = data.subdata(in: (offset + 8)..<(offset + size))
+        offset += size
+    }
+    #expect(offset == data.count)
+
+    // Legacy icp4/icp5/icp6 PNG payloads render as garbled static at 16pt/32pt on macOS.
+    #expect(chunks["icp4"] == nil)
+    #expect(chunks["icp5"] == nil)
+    #expect(chunks["icp6"] == nil)
+
+    for argbTag in ["ic04", "ic05"] {
+        let payload = try #require(chunks[argbTag])
+        #expect(String(data: payload.prefix(4), encoding: .ascii) == "ARGB")
+    }
+    let pngMagic = Data([0x89, 0x50, 0x4E, 0x47])
+    for pngTag in ["ic11", "ic12", "ic07", "ic13", "ic08", "ic14", "ic09", "ic10"] {
+        let payload = try #require(chunks[pngTag])
+        #expect(payload.prefix(4) == pngMagic)
     }
 }

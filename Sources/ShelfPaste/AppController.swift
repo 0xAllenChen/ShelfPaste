@@ -1,7 +1,17 @@
 import AppKit
 import SwiftUI
 import Carbon
+#if !APP_STORE
 import ApplicationServices
+#endif
+
+enum AppDistribution {
+    #if APP_STORE
+    static let isAppStore = true
+    #else
+    static let isAppStore = false
+    #endif
+}
 
 final class ShelfPanel: NSPanel { override var canBecomeKey: Bool { true } }
 
@@ -35,21 +45,47 @@ final class AppController: NSObject, NSApplicationDelegate {
     var draggingFromY: (CGFloat,CGFloat)?
     var nextPrune = Date.distantPast
 
+    var currentLanguage: ResolvedLanguage {
+        state?.resolvedLanguage ?? L10n.current(defaults: defaults)
+    }
+
+    func setLanguage(_ language: AppLanguage) {
+        defaults.set(language.rawValue, forKey: L10n.languageKey)
+        if state?.language != language { state?.language = language }
+        refreshLocalizedChrome()
+    }
+
+    func refreshLocalizedChrome() {
+        let lang = currentLanguage
+        setupMenu()
+        shelf?.title = L10n.shelfTitle(lang)
+        auxiliary?.title = L10n.settingsTitle(lang)
+        welcomeWindow?.title = L10n.t("Welcome to ShelfPaste", "欢迎使用 ShelfPaste", lang)
+        guideWindow?.title = L10n.t("ShelfPaste Quick Guide", "ShelfPaste 使用指南", lang)
+        if state != nil {
+            configureKeys()
+            state.refresh()
+        } else {
+            updateStatus()
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        defaults.register(defaults:["keepDays":30,"height":332,"direct":true,"shelfModifiers":cmdKey|shiftKey,
-                                    "stackModifiers":cmdKey|shiftKey,"quickModifier":cmdKey,"plainModifier":shiftKey,"paused":false,"useOCR":true])
+        defaults.register(defaults:["keepDays":30,"height":332,"direct":!AppDistribution.isAppStore,"shelfModifiers":cmdKey|shiftKey,
+                                    "stackModifiers":cmdKey|shiftKey,"quickModifier":cmdKey,"plainModifier":shiftKey,"paused":false,"useOCR":true,
+                                    L10n.languageKey:AppLanguage.system.rawValue])
         do {
             let support = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
             library = try Library(at:support.appendingPathComponent("ShelfPaste",isDirectory:true))
         } catch { let alert = NSAlert(error:error); alert.runModal(); NSApp.terminate(nil); return }
-        state = ShelfState(library); state.paused = defaults.bool(forKey:"paused")
+        state = ShelfState(library, language: L10n.preference(defaults: defaults)); state.paused = defaults.bool(forKey:"paused")
         state.handle = { [weak self] action in self?.perform(action) }
         setupMenu()
         shelf = ShelfPanel(contentRect:.zero,styleMask:[.borderless],backing:.buffered,defer:false)
         shelf.isFloatingPanel = true; shelf.level = .popUpMenu; shelf.backgroundColor = .clear; shelf.isOpaque = false
         shelf.hasShadow = true; shelf.isReleasedWhenClosed = false; shelf.hidesOnDeactivate = false
         shelf.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
-        shelf.title = "ShelfPaste · 剪贴板历史"
+        shelf.title = L10n.shelfTitle(currentLanguage)
         shelf.contentView = NSHostingView(rootView:ShelfView(state:state,library:library,resize:{ [weak self] y,end in self?.resize(y,end) }))
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         status.button?.target = self; status.button?.action = #selector(statusClick)
@@ -74,30 +110,34 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool) -> Bool { showShelf(); return true }
     func setupMenu() {
+        let lang = currentLanguage
         let bar = NSMenu(), app = NSMenu(), edit = NSMenu()
         let a = NSMenuItem(); a.submenu = app; bar.addItem(a)
-        app.addItem(withTitle:"退出 ShelfPaste",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        let e = NSMenuItem(); e.submenu = edit; bar.addItem(e); edit.title = "编辑"
-        for (title,action,key) in [("撤销","undo:","z"),("剪切","cut:","x"),("拷贝","copy:","c"),("粘贴","paste:","v"),("全选","selectAll:","a")] {
+        app.addItem(withTitle:L10n.quitApp(lang),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let e = NSMenuItem(); e.submenu = edit; bar.addItem(e); edit.title = L10n.editMenu(lang)
+        for (title,action,key) in [(L10n.undo(lang),"undo:","z"),(L10n.cut(lang),"cut:","x"),(L10n.copy(lang),"copy:","c"),(L10n.paste(lang),"paste:","v"),(L10n.selectAll(lang),"selectAll:","a")] {
             edit.addItem(withTitle:title,action:Selector(action),keyEquivalent:key)
         }
-        NSApp.mainMenu = bar
+        NSApp?.mainMenu = bar
     }
     func configureKeys() {
         let shelfOK = keys.register(.shelf,code:Shortcut.shelf.currentKey,modifiers:Shortcut.shelf.currentModifiers)
         let stackOK = keys.register(.stack,code:Shortcut.stack.currentKey,modifiers:Shortcut.stack.currentModifiers)
-        let failed = [(shelfOK,"剪贴板"),(stackOK,"堆栈")].filter { !$0.0 }.map { $0.1 }
-        state.shortcutWarning = failed.isEmpty ? nil : "\(failed.joined(separator:"和"))快捷键已被占用。可在设置中更换组合键。"
+        state.shortcutWarning = L10n.shortcutConflict(shelfFailed: !shelfOK, stackFailed: !stackOK, currentLanguage)
         updateStatus()
     }
     func updateStatus() {
-        status?.button?.image = NSImage(systemSymbolName:state.paused ? "pause.circle" : "clipboard",accessibilityDescription:"ShelfPaste")
-        status?.button?.toolTip = state.shortcutWarning ?? (state.paused ? "ShelfPaste · 已暂停" : "ShelfPaste · 剪贴板历史")
+        let lang = currentLanguage
+        let image = NSImage(systemSymbolName:state.paused ? "pause.circle" : "clipboard",accessibilityDescription:"ShelfPaste")
+        image?.isTemplate = true
+        status?.button?.image = image
+        status?.button?.toolTip = state.shortcutWarning ?? (state.paused ? L10n.statusPaused(lang) : L10n.shelfTitle(lang))
     }
     @objc func statusClick() {
         if NSApp.currentEvent?.type == .rightMouseUp {
+            let lang = currentLanguage
             let menu = NSMenu()
-            for (title,sel) in [("剪贴板历史",#selector(showShelf)),("使用指南与快捷键…",#selector(guide)),("设置…",#selector(settings)),(state.paused ? "恢复记录":"暂停记录",#selector(pause)),("退出 ShelfPaste",#selector(quit))] {
+            for (title,sel) in [(L10n.clipboardHistory(lang),#selector(showShelf)),(L10n.guideMenuItem(lang),#selector(guide)),(L10n.settingsMenuItem(lang),#selector(settings)),(state.paused ? L10n.resumeRecording(lang) : L10n.pauseRecording(lang),#selector(pause)),(L10n.quitApp(lang),#selector(quit))] {
                 let item = menu.addItem(withTitle:title,action:sel,keyEquivalent:""); item.target = self
             }
             status.menu = menu; status.button?.performClick(nil); status.menu = nil
@@ -148,6 +188,10 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @discardableResult
     func refreshAccessibility() -> Bool {
+        #if APP_STORE
+        if state?.accessibilityTrusted == true { state?.accessibilityTrusted = false }
+        return false
+        #else
         let trusted = AXIsProcessTrusted()
         if state?.accessibilityTrusted != trusted { state?.accessibilityTrusted = trusted }
         if trusted {
@@ -155,9 +199,11 @@ final class AppController: NSObject, NSApplicationDelegate {
             armStackPaste()
         }
         return trusted
+        #endif
     }
 
     func watchAccessibility() {
+        #if !APP_STORE
         accessibilityTimer?.invalidate()
         let deadline = Date().addingTimeInterval(120)
         let watcher = Timer(timeInterval:1.0,repeats:true) { [weak self] timer in
@@ -170,8 +216,20 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         accessibilityTimer = watcher
         RunLoop.main.add(watcher,forMode:.common)
+        #endif
     }
 
+    #if APP_STORE
+    @discardableResult
+    func openAccessibilitySettings(
+        prompt: () -> Bool = { false },
+        openURL: (URL) -> Bool = { _ in false },
+        openSettingsApp: () -> Void = {}
+    ) -> Bool {
+        if state?.accessibilityTrusted == true { state?.accessibilityTrusted = false }
+        return false
+    }
+    #else
     @discardableResult
     func openAccessibilitySettings(
         prompt: () -> Bool = {
@@ -198,6 +256,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         watchAccessibility()
         return false
     }
+    #endif
 
     func poll() {
         if Date() >= nextPrune {
@@ -227,16 +286,19 @@ final class AppController: NSObject, NSApplicationDelegate {
         } catch { library.notice = error.localizedDescription; return false }
     }
     func postShortcut(_ code: CGKeyCode, to app: NSRunningApplication) {
+        #if !APP_STORE
         guard !app.isTerminated else { return }
         let source = CGEventSource(stateID:.privateState)
         for down in [true,false] {
             let event = CGEvent(keyboardEventSource:source,virtualKey:code,keyDown:down)
             event?.flags = .maskCommand; event?.postToPid(app.processIdentifier)
         }
+        #endif
     }
     func paste(_ ids: [UUID],plain: Bool,copyOnly: Bool = false) {
         guard !ids.isEmpty, !pendingPaste, write(ids,plain:plain) else { return }
         let destination = target; hideShelf(restore:true)
+        #if !APP_STORE
         guard !copyOnly,defaults.bool(forKey:"direct"), AXIsProcessTrusted(), let destination, !destination.isTerminated else { return }
         pendingPaste = true
         let count = lastCount
@@ -247,6 +309,9 @@ final class AppController: NSObject, NSApplicationDelegate {
             else { self.pendingPaste = false }
         }
         DispatchQueue.main.asyncAfter(deadline:.now()+0.04) { deliver(12) }
+        #else
+        _ = destination
+        #endif
     }
     func perform(_ action: ShelfState.Action) {
         switch action {
@@ -261,7 +326,14 @@ final class AppController: NSObject, NSApplicationDelegate {
         case let .open(id):
             guard let p = try? library.payload(id) else { return }
             hideShelf(restore:false)
-            if let link = p.webURL { NSWorkspace.shared.open(link) } else { for file in p.files { NSWorkspace.shared.open(file) } }
+            if let link = p.webURL { NSWorkspace.shared.open(link) }
+            else {
+                #if !APP_STORE
+                for file in p.files { NSWorkspace.shared.open(file) }
+                #else
+                _ = write([id],plain:false)
+                #endif
+            }
         case .newText: editText(nil)
         case let .edit(id): editText(id)
         case let .rename(id): rename(id)

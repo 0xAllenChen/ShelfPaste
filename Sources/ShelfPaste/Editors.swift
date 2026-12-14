@@ -1,13 +1,16 @@
 import SwiftUI
 import AppKit
 import Quartz
+#if !APP_STORE
 import WebKit
+#endif
 import Carbon
 import ServiceManagement
 
 extension AppController {
     func input(_ title: String,initial: String,multiline: Bool = false, colors: NSPopUpButton? = nil) -> String? {
-        let alert = NSAlert(); alert.messageText = title; alert.addButton(withTitle:"保存"); alert.addButton(withTitle:"取消")
+        let lang = currentLanguage
+        let alert = NSAlert(); alert.messageText = title; alert.addButton(withTitle:L10n.save(lang)); alert.addButton(withTitle:L10n.cancel(lang))
         let width: CGFloat = multiline ? 430 : 280
         let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading
         let view: NSView
@@ -30,31 +33,35 @@ extension AppController {
         return alert.runModal() == .alertFirstButtonReturn ? value() : nil
     }
     func editBoard(_ board: Board?) {
-        let colors = NSPopUpButton(); colors.addItems(withTitles:["红色","橙色","黄色","绿色","青色","蓝色","紫色","粉色"])
+        let lang = currentLanguage
+        let colors = NSPopUpButton(); colors.addItems(withTitles:L10n.boardColorNames(lang))
         colors.selectItem(at:board?.color ?? (library.index.boards.count % boardColors.count))
-        guard let name = input(board == nil ? "新建收藏板" : "编辑收藏板",initial:board?.name ?? "",colors:colors)?.trimmingCharacters(in:.whitespacesAndNewlines), !name.isEmpty else { return }
+        guard let name = input(board == nil ? L10n.newPinboard(lang) : L10n.editPinboard(lang),initial:board?.name ?? "",colors:colors)?.trimmingCharacters(in:.whitespacesAndNewlines), !name.isEmpty else { return }
         state.attempt {
             if let board { try library.changeBoard(board.id,name:name,color:colors.indexOfSelectedItem) }
             else { state.showBoard(try library.addBoard(name,color:colors.indexOfSelectedItem)) }
         }
     }
     func deleteBoard(_ board: Board) {
-        let alert = NSAlert(); alert.messageText = "删除“\(board.name)”？"
-        alert.informativeText = "仍在剪贴板历史或其他收藏板中的项目会保留。"
-        alert.addButton(withTitle:"取消"); alert.addButton(withTitle:"删除"); alert.window.level = .popUpMenu
+        let lang = currentLanguage
+        let alert = NSAlert(); alert.messageText = L10n.deleteBoardTitle(board.name, lang)
+        alert.informativeText = L10n.deleteBoardMessage(lang)
+        alert.addButton(withTitle:L10n.cancel(lang)); alert.addButton(withTitle:L10n.delete(lang)); alert.window.level = .popUpMenu
         if alert.runModal() == .alertSecondButtonReturn {
             state.attempt { try library.removeBoard(board.id); if state.board == board.id { state.showBoard(nil) } }
         }
     }
     func rename(_ id: UUID) {
-        guard let clip = library.index.clips.first(where:{ $0.id == id }), let name = input("重命名项目",initial:clip.title) else { return }
+        let lang = currentLanguage
+        guard let clip = library.index.clips.first(where:{ $0.id == id }), let name = input(L10n.renameItem(lang),initial:clip.title(for: lang)) else { return }
         state.attempt { try library.rename(id,to:name) }
     }
     func editText(_ id: UUID?) {
+        let lang = currentLanguage
         let clip = library.index.clips.first(where:{ $0.id == id })
         if clip?.kind == .image, let id { editImage(id); return }
         guard clip == nil || [.text,.link,.color].contains(clip!.kind) else { return }
-        guard let text = input(clip == nil ? "新建文本项目" : "编辑文本",initial:clip?.text ?? "",multiline:true), !text.isEmpty else { return }
+        guard let text = input(clip == nil ? L10n.newTextClip(lang) : L10n.editText(lang),initial:clip?.text ?? "",multiline:true), !text.isEmpty else { return }
         state.attempt {
             let new: UUID
             if let id { new = try library.replace(id,with:Payload(text:text)) }
@@ -66,9 +73,10 @@ extension AppController {
         }
     }
     func editImage(_ id: UUID) {
+        let lang = currentLanguage
         guard let p = try? library.payload(id),let bytes = p.imageData,let rep = NSBitmapImageRep(data:bytes),let cg = rep.cgImage else { return }
-        let alert = NSAlert(); alert.messageText = "编辑图像"
-        alert.addButton(withTitle:"向左旋转"); alert.addButton(withTitle:"提取文本"); alert.addButton(withTitle:"取消"); alert.window.level = .popUpMenu
+        let alert = NSAlert(); alert.messageText = L10n.editImage(lang)
+        alert.addButton(withTitle:L10n.rotateLeft(lang)); alert.addButton(withTitle:L10n.extractText(lang)); alert.addButton(withTitle:L10n.cancel(lang)); alert.window.level = .popUpMenu
         let result = alert.runModal()
         if result == .alertFirstButtonReturn {
             guard let ctx = CGContext(data:nil,width:cg.height,height:cg.width,bitsPerComponent:8,bytesPerRow:0,
@@ -80,28 +88,40 @@ extension AppController {
             }
         } else if result == .alertSecondButtonReturn {
             let found = library.index.clips.first(where:{ $0.id == id })?.recognizedText
-            guard let found, !found.isEmpty else { library.recognize(id); library.notice = "尚无可提取的文字，识别完成后可再试。"; return }
-            if let text = input("提取的文本",initial:found,multiline:true) {
+            guard let found, !found.isEmpty else { library.recognize(id); library.notice = L10n.ocrPendingNotice(lang); return }
+            if let text = input(L10n.extractedText(lang),initial:found,multiline:true) {
                 state.attempt { _ = try library.capture(Payload(text:text),source:"ShelfPaste",bundleID:Bundle.main.bundleIdentifier ?? "") }
             }
         }
     }
     func preview(_ id: UUID) {
+        let lang = currentLanguage
         guard let payload = try? library.payload(id) else { return }
         if let link = payload.webURL {
+            #if APP_STORE
+            hideShelf(restore:false)
+            NSWorkspace.shared.open(link)
+            return
+            #else
             let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
             let browser = WKWebView(frame:NSRect(x:0,y:0,width:740,height:490),configuration:config)
             let window = PreviewWindow(contentRect:browser.frame,styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
-            window.title = link.host ?? "链接预览"; window.level = .popUpMenu; window.isReleasedWhenClosed = false
+            window.title = link.host ?? L10n.linkPreview(lang); window.level = .popUpMenu; window.isReleasedWhenClosed = false
             window.contentView = browser; window.center()
             browser.load(URLRequest(url:link)); NSApp.runModal(for:window); browser.stopLoading(); window.orderOut(nil)
             return
+            #endif
         }
         let view = QLPreviewView(frame:NSRect(x:0,y:0,width:660,height:440),style:.normal)!
         var temporary: URL?
         do {
             let url: URL
-            if let file = payload.files.first { url = file }
+            #if !APP_STORE
+            let directFile = payload.files.first
+            #else
+            let directFile: URL? = nil
+            #endif
+            if let file = directFile { url = file }
             else {
                 let bytes: Data, ext: String
                 if let pdf = payload.first(.pdf) { bytes = pdf; ext = "pdf" }
@@ -110,23 +130,24 @@ extension AppController {
                 else { bytes = Data(payload.plain.utf8); ext = "txt" }
                 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ShelfPaste-" + UUID().uuidString)
                 try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
-                temporary = dir; url = dir.appendingPathComponent("预览").appendingPathExtension(ext); try bytes.write(to:url)
+                temporary = dir; url = dir.appendingPathComponent(L10n.previewFilename(lang)).appendingPathExtension(ext); try bytes.write(to:url)
             }
             defer { if let temporary { try? FileManager.default.removeItem(at:temporary) } }
             view.previewItem = url as NSURL
             let panel = PreviewWindow(contentRect:view.frame,styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
             panel.isReleasedWhenClosed = false; panel.level = .popUpMenu; panel.contentView = view
-            panel.title = library.index.clips.first(where:{ $0.id == id })?.title ?? "快速查看"
+            panel.title = library.index.clips.first(where:{ $0.id == id })?.title(for: lang) ?? L10n.quickLook(lang)
             panel.center(); NSApp.runModal(for:panel); panel.orderOut(nil); view.close()
         } catch { library.notice = error.localizedDescription }
     }
     func showSettings() {
         refreshAccessibility()
         if let window = auxiliary {
+            window.title = L10n.settingsTitle(currentLanguage)
             shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); window.makeKeyAndOrderFront(nil); return
         }
-        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:520,height:425),styleMask:[.titled,.closable],backing:.buffered,defer:false)
-        w.title = "ShelfPaste 设置"; w.isReleasedWhenClosed = false
+        let w = NSWindow(contentRect:NSRect(x:0,y:0,width:540,height:470),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+        w.title = L10n.settingsTitle(currentLanguage); w.isReleasedWhenClosed = false
         w.contentView = NSHostingView(rootView:SettingsView(controller:self,state:state))
         auxiliary = w; shelf?.orderOut(nil); NSApp.activate(ignoringOtherApps:true); w.center(); w.makeKeyAndOrderFront(nil)
     }
@@ -142,7 +163,7 @@ final class PreviewWindow: NSPanel {
 struct SettingsView: View {
     let controller: AppController
     @ObservedObject var state: ShelfState
-    @AppStorage("direct") var direct = true
+    @AppStorage("direct") var direct = !AppDistribution.isAppStore
     @AppStorage("keepDays") var keepDays = 30
     @AppStorage("quickModifier") var quickModifier = cmdKey
     @AppStorage("plainModifier") var plainModifier = shiftKey
@@ -155,65 +176,93 @@ struct SettingsView: View {
         ForEach([(cmdKey,"⌘ Command"),(optionKey,"⌥ Option"),(controlKey,"⌃ Control"),(shiftKey,"⇧ Shift")],id:\.0) { Text($0.1).tag($0.0) }
     }
     var body: some View {
+        let lang = state.resolvedLanguage
+        let languageBinding = Binding<AppLanguage>(
+            get: { state.language },
+            set: { controller.setLanguage($0) }
+        )
+        let shortcutRows: [(String, Shortcut)] = [
+            (L10n.t("Show Clipboard", "显示剪贴板", lang), Shortcut.shelf),
+            (L10n.t("Open Paste Stack", "打开粘贴堆栈", lang), Shortcut.stack),
+            (L10n.t("Previous Pinboard", "上一个收藏板", lang), Shortcut.previous),
+            (L10n.t("Next Pinboard", "下一个收藏板", lang), Shortcut.next)
+        ]
         TabView {
             Form {
-                Toggle("登录时打开 ShelfPaste",isOn:$login).onChange(of:login) { _,v in
+                Picker(L10n.t("Language", "语言", lang), selection: languageBinding) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(L10n.languageOption(option, lang)).tag(option)
+                    }
+                }
+                Toggle(L10n.t("Open ShelfPaste at login", "登录时打开 ShelfPaste", lang),isOn:$login).onChange(of:login) { _,v in
                     do { if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
                     catch { login = SMAppService.mainApp.status == .enabled; NSAlert(error:error).runModal() }
                 }
-                Picker("保留历史记录",selection:$retentionSelection) {
-                    ForEach([1,7,30,90,365,0],id:\.self) { days in Text(days == 0 ? "永久" : "\(days) 天").tag(days) }
+                Picker(L10n.t("Keep history", "保留历史记录", lang),selection:$retentionSelection) {
+                    ForEach([1,7,30,90,365,0],id:\.self) { days in Text(L10n.retentionOption(days, lang)).tag(days) }
                 }.onAppear { retentionSelection = keepDays }.onChange(of:retentionSelection) { _,new in
                     guard new != keepDays else { return }
                     if new > 0 && (keepDays == 0 || new < keepDays) {
-                        let a = NSAlert(); a.messageText = "将历史记录缩短至 \(new) 天？"; a.informativeText = "超期历史将被清理，收藏板中的项目会保留。"
-                        a.addButton(withTitle:"取消"); a.addButton(withTitle:"更改")
+                        let a = NSAlert(); a.messageText = L10n.shortenRetentionTitle(new, lang); a.informativeText = L10n.shortenRetentionMessage(lang)
+                        a.addButton(withTitle:L10n.cancel(lang)); a.addButton(withTitle:L10n.change(lang))
                         guard a.runModal() == .alertSecondButtonReturn else { retentionSelection = keepDays; return }
                     }
                     keepDays = new; controller.nextPrune = .distantPast; controller.poll()
                 }
-                Toggle("直接粘贴到原应用",isOn:$direct).onChange(of:direct) { _,_ in controller.armStackPaste() }
-                if direct {
-                    LabeledContent("直接粘贴权限") {
-                        if state.accessibilityTrusted {
-                            Label("已授权",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
-                        } else {
-                            Button("打开授权设置…") { controller.openAccessibilitySettings() }
+                if AppDistribution.isAppStore {
+                    Text(L10n.t(
+                        "Press Return or double-click a card to copy it back to your clipboard, then press ⌘V in your active app.",
+                        "选中卡片按 Return 或双击会将内容放回剪贴板，回到原应用按 ⌘V 即可粘贴。",
+                        lang
+                    )).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                } else {
+                    Toggle(L10n.t("Direct paste to active app", "直接粘贴到原应用", lang),isOn:$direct).onChange(of:direct) { _,_ in controller.armStackPaste() }
+                    if direct {
+                        LabeledContent(L10n.t("Direct Paste permission", "直接粘贴权限", lang)) {
+                            if state.accessibilityTrusted {
+                                Label(L10n.t("Authorized", "已授权", lang),systemImage:"checkmark.circle.fill").foregroundStyle(.green)
+                            } else {
+                                Button(L10n.t("Open Permission Settings…", "打开授权设置…", lang)) { controller.openAccessibilitySettings() }
+                            }
                         }
+                        Text(L10n.t(
+                            "Used only to simulate ⌘V for automatic pasting. Completely optional (without it, pressing Return copies to the clipboard so you can paste with ⌘V).\nOn macOS 14–26, this is in Privacy & Security → Accessibility; on newer macOS, Apple renamed it to System & App Protection Override.\nIf it is already checked after an update but still doesn't work, click “-” to remove the old entry and add ShelfPaste again.",
+                            "仅用于模拟 ⌘V 自动粘贴，完全可选（未授权时回车会拷贝到剪贴板，切回原应用按 ⌘V 即可）。\nmacOS 14–26 位于「隐私与安全性 → 辅助功能」；新版 macOS 中已更名为「系统与 App 保护覆盖 / System & App Protection Override」，属系统正常改名。\n若更新应用后已勾选但仍未生效，请先点「-」移除旧条目再重新添加。",
+                            lang
+                        )).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
-                    Text("仅用于模拟 ⌘V 自动粘贴，完全可选（未授权时回车会拷贝到剪贴板，切回原应用按 ⌘V 即可）。\nmacOS 14–26 位于「隐私与安全性 → 辅助功能」；新版 macOS 中已更名为「系统与 App 保护覆盖 / System & App Protection Override」，属系统正常改名。\n若更新应用后已勾选但仍未生效，请先点「-」移除旧条目再重新添加。").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 }
-            }.tabItem { Label("通用",systemImage:"gearshape") }
+            }.tabItem { Label(L10n.t("General", "通用", lang),systemImage:"gearshape") }
             Form {
-                ForEach(Array(zip(["显示剪贴板","打开粘贴堆栈","上一个收藏板","下一个收藏板"], Shortcut.all)),id:\.0) { title, shortcut in
-                    LabeledContent(title) { ShortcutRecorder(shortcut:shortcut,controller:controller).frame(width:115,height:24).id(recorderGeneration) }
+                ForEach(shortcutRows, id: \.1.name) { title, shortcut in
+                    LabeledContent(title) { ShortcutRecorder(shortcut:shortcut,controller:controller,language:lang).frame(width:120,height:24).id(recorderGeneration) }
                 }
-                Picker("快速粘贴修饰键",selection:$quickModifier) { modifierChoices }
+                Picker(L10n.t("Quick Paste modifier", "快速粘贴修饰键", lang),selection:$quickModifier) { modifierChoices }
                     .onChange(of:quickModifier) { old,new in if new == plainModifier { plainModifier = old } }
-                Picker("纯文本修饰键",selection:$plainModifier) { modifierChoices }
+                Picker(L10n.t("Plain Text modifier", "纯文本修饰键", lang),selection:$plainModifier) { modifierChoices }
                     .onChange(of:plainModifier) { old,new in if new == quickModifier { quickModifier = old } }
                 if let warning = state.shortcutWarning { Text(warning).font(.callout).foregroundStyle(.orange) }
-                Button("恢复默认快捷键") {
+                Button(L10n.t("Restore Defaults", "恢复默认快捷键", lang)) {
                     Shortcut.all.forEach { $0.reset() }; quickModifier = cmdKey; plainModifier = shiftKey
                     controller.configureKeys(); recorderGeneration += 1
                 }
             }
-                .tabItem { Label("快捷键",systemImage:"keyboard") }
+                .tabItem { Label(L10n.t("Shortcuts", "快捷键", lang),systemImage:"keyboard") }
             Form {
-                Toggle("识别图片中的文字以便搜索",isOn:$ocr)
-                Section("忽略这些应用的复制内容") {
+                Toggle(L10n.t("Recognize text in images for search", "识别图片中的文字以便搜索", lang),isOn:$ocr)
+                Section(L10n.t("Ignore copies from these apps", "忽略这些应用的复制内容", lang)) {
                     ForEach(ignored,id:\.self) { bundle in
                         HStack { Text(NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle)?.deletingPathExtension().lastPathComponent ?? bundle)
                             Spacer(); Button { ignored.removeAll { $0 == bundle } } label:{ Image(systemName:"minus.circle") }.buttonStyle(.plain) }
                     }
-                    Button("添加应用…") {
+                    Button(L10n.t("Add Application…", "添加应用…", lang)) {
                         let p = NSOpenPanel(); p.allowedContentTypes = [.applicationBundle]; p.directoryURL = URL(fileURLWithPath:"/Applications")
                         if p.runModal() == .OK, let url = p.url, let id = Bundle(url:url)?.bundleIdentifier, !ignored.contains(id) { ignored.append(id) }
                     }
                 }
             }.onChange(of:ignored) { _,v in UserDefaults.standard.set(v,forKey:"ignoredApps") }
-                .tabItem { Label("隐私",systemImage:"hand.raised") }
-        }.formStyle(.grouped).padding(12).frame(width:520,height:425)
+                .tabItem { Label(L10n.t("Privacy", "隐私", lang),systemImage:"hand.raised") }
+        }.formStyle(.grouped).padding(12).frame(width:540,height:470)
             .onAppear { controller.refreshAccessibility() }
             .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) { _ in controller.refreshAccessibility() }
     }

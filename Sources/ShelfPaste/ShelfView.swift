@@ -9,6 +9,7 @@ struct ShelfView: View {
     var resize: (CGFloat, Bool) -> Void
 
     var body: some View {
+        let lang = state.resolvedLanguage
         GeometryReader { geo in
             let compact = geo.size.height < 216
             VStack(spacing: 0) {
@@ -17,19 +18,19 @@ struct ShelfView: View {
                     .gesture(DragGesture(minimumDistance: 1,coordinateSpace: .global)
                         .onChanged { _ in resize(NSEvent.mouseLocation.y,false) }
                         .onEnded { _ in resize(NSEvent.mouseLocation.y,true) })
-                    .accessibilityLabel("调整面板高度")
+                    .accessibilityLabel(L10n.t("Resize shelf height", "调整面板高度", lang))
                 toolbar.frame(height: compact ? 37 : 45)
                 if state.visible.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: state.filtered ? "magnifyingglass" : (state.board == nil ? "clipboard" : "pin"))
                             .font(.system(size: compact ? 22 : 32,weight: .light)).foregroundStyle(.secondary)
-                        Text(state.filtered ? "没有匹配的项目" : (state.board == nil ? "剪贴板历史为空" : "收藏板为空"))
+                        Text(state.filtered ? L10n.t("No Matching Items", "没有匹配的项目", lang) : (state.board == nil ? L10n.t("Clipboard History Is Empty", "剪贴板历史为空", lang) : L10n.t("Pinboard Is Empty", "收藏板为空", lang)))
                             .font(.headline)
                         if !compact {
-                            Text(state.filtered ? "试试其他关键词或移除筛选条件。" : (state.board == nil ? "在任意应用中按 ⌘C 复制文本、图像或文件，它们会自动出现在这里。" : "将历史项目拖到上方的收藏板即可长期保存。"))
+                            Text(state.filtered ? L10n.t("Try a different search term or clear the filters.", "试试其他关键词或移除筛选条件。", lang) : (state.board == nil ? L10n.t("Press ⌘C in any app to copy text, images, or files and they will appear here automatically.", "在任意应用中按 ⌘C 复制文本、图像或文件，它们会自动出现在这里。", lang) : L10n.t("Drag items from history onto a pinboard above to keep them permanently.", "将历史项目拖到上方的收藏板即可长期保存。", lang)))
                                 .font(.callout).foregroundStyle(.secondary)
                             if !state.filtered && state.board == nil {
-                                Button("查看使用指南与快捷键…") { state.handle(.guide) }
+                                Button(L10n.t("View Quick Guide & Shortcuts…", "查看使用指南与快捷键…", lang)) { state.handle(.guide) }
                                     .buttonStyle(.link).font(.callout).padding(.top,2)
                             }
                         }
@@ -54,12 +55,13 @@ struct ShelfView: View {
         .onChange(of: state.searchFocus) { _,value in inSearch = value }
         .onChange(of: inSearch) { _,value in state.searchFocus = value }
         .alert("ShelfPaste",isPresented: Binding(get:{ library.notice != nil },set:{ if !$0 { library.notice = nil } })) {
-            Button("好") { library.notice = nil }
+            Button(L10n.ok(lang)) { library.notice = nil }
         } message: { Text(library.notice ?? "") }
     }
 
     @ViewBuilder private func card(_ clip: Clip, _ index: Int, height: CGFloat, compact: Bool) -> some View {
-        ClipCard(clip:clip,library:library,quick:state.quickKeys && index < 9 ? index+1 : nil,compact:compact)
+        let lang = state.resolvedLanguage
+        ClipCard(clip:clip,library:library,quick:state.quickKeys && index < 9 ? index+1 : nil,compact:compact,language:lang)
             .frame(width: compact ? max(144,height*1.65) : height, height:height)
             .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(.primary.opacity(0.10),lineWidth:1))
             .overlay(RoundedRectangle(cornerRadius:15).stroke(state.selection.contains(clip.id) ? Color.accentColor : .clear,lineWidth:3)
@@ -75,54 +77,63 @@ struct ShelfView: View {
             }
             .contextMenu { contextMenu(clip) }
             .id(clip.id).accessibilityElement(children:.combine)
-            .accessibilityLabel("\(clip.title)，\(clip.source)，\(clip.text.prefix(80))").accessibilityAddTraits(state.selection.contains(clip.id) ? .isSelected : [])
+            .accessibilityLabel(L10n.t("\(clip.title(for: lang)), \(clip.source), \(clip.text.prefix(80))", "\(clip.title(for: lang))，\(clip.source)，\(clip.text.prefix(80))", lang)).accessibilityAddTraits(state.selection.contains(clip.id) ? .isSelected : [])
     }
     @ViewBuilder private func contextMenu(_ clip: Clip) -> some View {
+        let lang = state.resolvedLanguage
         let ids = state.selection.contains(clip.id) ? state.selected : [clip.id]
-        Button("粘贴") { state.handle(.paste(ids,false)) }
-        Button("粘贴为纯文本") { state.handle(.paste(ids,true)) }
-        Button("拷贝") { state.handle(.copy(ids)) }
+        if AppDistribution.isAppStore {
+            Button(L10n.copy(lang)) { state.handle(.copy(ids)) }
+            Button(L10n.t("Copy as Plain Text", "拷贝为纯文本", lang)) { state.handle(.paste(ids,true)) }
+        } else {
+            Button(L10n.paste(lang)) { state.handle(.paste(ids,false)) }
+            Button(L10n.t("Paste as Plain Text", "粘贴为纯文本", lang)) { state.handle(.paste(ids,true)) }
+            Button(L10n.copy(lang)) { state.handle(.copy(ids)) }
+        }
         Divider()
-        Button("快速查看") { state.handle(.preview(clip.id)) }
-        if [.link,.file].contains(clip.kind) { Button("打开") { state.handle(.open(clip.id)) } }
-        Button("重命名…") { state.handle(.rename(clip.id)) }
-        if [.text,.link,.color,.image].contains(clip.kind) { Button("编辑…") { state.handle(.edit(clip.id)) } }
+        Button(L10n.quickLook(lang)) { state.handle(.preview(clip.id)) }
+        if clip.kind == .link || (!AppDistribution.isAppStore && clip.kind == .file) {
+            Button(L10n.t("Open", "打开", lang)) { state.handle(.open(clip.id)) }
+        }
+        Button(L10n.t("Rename…", "重命名…", lang)) { state.handle(.rename(clip.id)) }
+        if [.text,.link,.color,.image].contains(clip.kind) { Button(L10n.t("Edit…", "编辑…", lang)) { state.handle(.edit(clip.id)) } }
         Divider()
-        Menu("固定到收藏板") {
+        Menu(L10n.t("Pin to Pinboard", "固定到收藏板", lang)) {
             ForEach(library.index.boards) { b in Button { state.pin(ids,b.id) } label: {
                 if b.members.contains(clip.id) { Label(b.name,systemImage:"checkmark") } else { Text(b.name) }
             } }
             if state.board == nil && library.index.boards.contains(where:{ $0.members.contains(clip.id) }) {
-                Divider(); Button("取消固定") { state.attempt { try library.unpin(Set(ids)) } }
+                Divider(); Button(L10n.t("Unpin", "取消固定", lang)) { state.attempt { try library.unpin(Set(ids)) } }
             }
         }
-        Button("创建粘贴堆栈") { state.handle(.stack(ids)) }
-        if state.filtered { Button("跳转到所在位置") {
+        Button(L10n.t("Create Paste Stack", "创建粘贴堆栈", lang)) { state.handle(.stack(ids)) }
+        if state.filtered { Button(L10n.t("Reveal in Location", "跳转到所在位置", lang)) {
             let board = clip.inHistory ? nil : library.index.boards.first(where: { $0.members.contains(clip.id) })?.id
             state.showBoard(board); state.select(clip.id)
         } }
         Divider()
-        Button(state.board != nil && !state.filtered ? "从收藏板移除" : "从历史记录删除",role:.destructive) {
+        Button(state.board != nil && !state.filtered ? L10n.t("Remove from Pinboard", "从收藏板移除", lang) : L10n.t("Delete from History", "从历史记录删除", lang),role:.destructive) {
             state.attempt { try library.remove(Set(ids),board:state.filtered ? nil : state.board) }
         }
     }
 
     private var toolbar: some View {
-        ZStack {
+        let lang = state.resolvedLanguage
+        return ZStack {
             HStack {
                 Menu {
-                    Button("新建文本项目…") { state.handle(.newText) }
-                    Button("新建收藏板…") { state.handle(.boardEditor(nil)) }
-                    Button("粘贴堆栈") { state.handle(.stack(state.selected)) }
+                    Button(L10n.t("New Text Clip…", "新建文本项目…", lang)) { state.handle(.newText) }
+                    Button(L10n.t("New Pinboard…", "新建收藏板…", lang)) { state.handle(.boardEditor(nil)) }
+                    Button(L10n.pasteStack(lang)) { state.handle(.stack(state.selected)) }
                     Divider()
-                    Button(state.paused ? "恢复记录" : "暂停记录") { state.handle(.pause) }
-                    Button("使用指南与快捷键…") { state.handle(.guide) }
-                    Button("设置…") { state.handle(.settings) }
-                    Divider(); Button("退出 ShelfPaste") { state.handle(.quit) }
+                    Button(state.paused ? L10n.resumeRecording(lang) : L10n.pauseRecording(lang)) { state.handle(.pause) }
+                    Button(L10n.guideMenuItem(lang)) { state.handle(.guide) }
+                    Button(L10n.settingsMenuItem(lang)) { state.handle(.settings) }
+                    Divider(); Button(L10n.quitApp(lang)) { state.handle(.quit) }
                 } label: { Image(systemName:"ellipsis.circle").font(.system(size:17)) }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多操作")
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L10n.t("More Actions", "更多操作", lang))
                 Spacer()
-                if state.paused { Image(systemName:"pause.circle.fill").help("已暂停记录") }
+                if state.paused { Image(systemName:"pause.circle.fill").help(L10n.t("Recording Paused", "已暂停记录", lang)) }
                 if let warning = state.shortcutWarning {
                     Button { state.handle(.settings) } label:{ Image(systemName:"keyboard.badge.ellipsis") }.buttonStyle(.plain).help(warning)
                 }
@@ -131,29 +142,29 @@ struct ShelfView: View {
                 if state.searching {
                     HStack(spacing:7) {
                         Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索剪贴板历史",text:$state.query).textFieldStyle(.plain).focused($inSearch)
+                        TextField(L10n.t("Search clipboard history", "搜索剪贴板历史", lang),text:$state.query).textFieldStyle(.plain).focused($inSearch)
                             .onSubmit { if !state.selected.isEmpty { state.handle(.paste(state.selected,false)) } }
                         Button { state.filterMenu.toggle() } label:{ Image(systemName:"line.3.horizontal.decrease.circle") }
                             .popover(isPresented:$state.filterMenu) { filters }
                         Button { state.clearSearch() } label:{ Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary) }
                     }.padding(.horizontal,10).frame(width:330,height:29).background(.quaternary,in:Capsule())
                 } else {
-                    Button { state.searching = true; state.searchFocus = true } label:{ Image(systemName:"magnifyingglass") }.help("搜索  ⌘F")
+                    Button { state.searching = true; state.searchFocus = true } label:{ Image(systemName:"magnifyingglass") }.help(L10n.t("Search  ⌘F", "搜索  ⌘F", lang))
                     Divider().frame(height:15)
                     ScrollView(.horizontal) {
                         HStack(spacing:4) {
-                            tab("剪贴板历史",nil)
+                            tab(L10n.clipboardHistory(lang),nil)
                             ForEach(library.index.boards) { b in
                                 tab(b.name,b).contextMenu {
-                                    Button("编辑收藏板…") { state.handle(.boardEditor(b)) }
-                                    Button("删除收藏板…",role:.destructive) { state.handle(.deleteBoard(b)) }
+                                    Button(L10n.t("Edit Pinboard…", "编辑收藏板…", lang)) { state.handle(.boardEditor(b)) }
+                                    Button(L10n.t("Delete Pinboard…", "删除收藏板…", lang),role:.destructive) { state.handle(.deleteBoard(b)) }
                                 }.onDrag { state.boardProvider(b.id) }.onDrop(of:[ShelfState.dragType,ShelfState.boardDragType],isTargeted: Binding(get:{ targetBoard == b.id },set:{ over in targetBoard = over ? b.id : nil })) {
                                     state.acceptDrop($0,on:b.id)
                                 }
                             }
                         }
                     }.scrollIndicators(.hidden).fixedSize(horizontal:library.index.boards.count < 5,vertical:false)
-                    Button { state.handle(.boardEditor(nil)) } label:{ Image(systemName:"plus") }.help("新建收藏板  ⇧⌘N")
+                    Button { state.handle(.boardEditor(nil)) } label:{ Image(systemName:"plus") }.help(L10n.t("New Pinboard  ⇧⌘N", "新建收藏板  ⇧⌘N", lang))
                 }
             }.frame(maxWidth: 720).padding(.horizontal,52).buttonStyle(.plain).font(.system(size:13,weight:.medium))
         }
@@ -169,21 +180,22 @@ struct ShelfView: View {
         }
     }
     private var filters: some View {
-        Form {
-            Picker("内容类型",selection:$state.kind) {
-                Text("全部").tag(nil as ClipKind?)
-                ForEach(ClipKind.allCases,id:\.self) { Text($0.label).tag(Optional($0)) }
+        let lang = state.resolvedLanguage
+        return Form {
+            Picker(L10n.t("Content Type", "内容类型", lang),selection:$state.kind) {
+                Text(L10n.t("All", "全部", lang)).tag(nil as ClipKind?)
+                ForEach(ClipKind.allCases,id:\.self) { Text($0.label(for: lang)).tag(Optional($0)) }
             }
-            Picker("来源应用",selection:$state.app) {
-                Text("全部").tag(nil as String?)
+            Picker(L10n.t("Source App", "来源应用", lang),selection:$state.app) {
+                Text(L10n.t("All", "全部", lang)).tag(nil as String?)
                 ForEach(Set(library.index.clips.map(\.source)).sorted(),id:\.self) { Text($0).tag(Optional($0)) }
             }
-            Picker("时间",selection:$state.days) {
-                Text("任意时间").tag(nil as Int?)
-                ForEach([1,7,30],id:\.self) { Text("最近 \($0) 天").tag(Optional($0)) }
+            Picker(L10n.t("Date", "时间", lang),selection:$state.days) {
+                Text(L10n.t("Any Time", "任意时间", lang)).tag(nil as Int?)
+                ForEach([1,7,30],id:\.self) { Text(L10n.recentDays($0, lang)).tag(Optional($0)) }
             }
-            Button("清除筛选") { state.kind = nil; state.app = nil; state.days = nil; state.filterMenu = false }
-        }.formStyle(.grouped).frame(width:270,height:215)
+            Button(L10n.t("Clear Filters", "清除筛选", lang)) { state.kind = nil; state.app = nil; state.days = nil; state.filterMenu = false }
+        }.formStyle(.grouped).frame(width:285,height:215)
     }
 }
 
@@ -192,14 +204,16 @@ struct ClipCard: View {
     let library: Library
     let quick: Int?
     let compact: Bool
+    var language: ResolvedLanguage = L10n.current()
     @Environment(\.colorScheme) var scheme
     var body: some View {
+        let detail = clip.localizedDetail(for: language)
         VStack(spacing:0) {
             if !compact {
                 HStack(spacing:8) {
                     VStack(alignment:.leading,spacing:2) {
-                        Text(clip.title).font(.system(size:18,weight:.bold)).lineLimit(1)
-                        TimelineView(.periodic(from:.now,by:60)) { context in Text(copyTime(clip.date,now:context.date)).font(.system(size:11)).lineLimit(1) }
+                        Text(clip.title(for: language)).font(.system(size:18,weight:.bold)).lineLimit(1)
+                        TimelineView(.periodic(from:.now,by:60)) { context in Text(copyTime(clip.date,now:context.date,language:language)).font(.system(size:11)).lineLimit(1) }
                     }
                     Spacer(minLength:0)
                     if let icon = appIcon(clip.bundleID) { Image(nsImage:icon).resizable().interpolation(.high).frame(width:35,height:35).help(clip.source) }
@@ -219,7 +233,7 @@ struct ClipCard: View {
                     }.padding(12)
                 } else {
                     VStack(alignment:.leading,spacing:7) {
-                        if clip.kind == .link { Label(clip.detail,systemImage:"link").font(.system(size:14,weight:.semibold)).lineLimit(1) }
+                        if clip.kind == .link { Label(detail,systemImage:"link").font(.system(size:14,weight:.semibold)).lineLimit(1) }
                         Text(String(clip.text.prefix(1800))).font(.system(size:compact ? 14 : (clip.text.count < 44 ? 21 : 15)))
                             .lineSpacing(2).frame(maxWidth:.infinity,alignment:.leading)
                         Spacer(minLength:0)
@@ -227,7 +241,7 @@ struct ClipCard: View {
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
             if !compact {
-                Text(clip.detail).font(.system(size:11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail).font(.system(size:11)).foregroundStyle(.secondary).lineLimit(1)
                     .padding(.horizontal,8).frame(maxWidth:.infinity).frame(height:25)
             }
         }.background(scheme == .dark ? Color(white:0.14) : Color(white:0.995))

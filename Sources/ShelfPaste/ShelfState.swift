@@ -1,5 +1,7 @@
 import AppKit
+#if !APP_STORE
 import ApplicationServices
+#endif
 import Combine
 import UniformTypeIdentifiers
 
@@ -23,7 +25,13 @@ final class ShelfState: ObservableObject {
     @Published var reverseStack = false
     @Published var stackPlain = false
     @Published var shortcutWarning: String?
+    #if APP_STORE
+    @Published var accessibilityTrusted = false
+    #else
     @Published var accessibilityTrusted = AXIsProcessTrusted()
+    #endif
+    @Published var language: AppLanguage = L10n.preference()
+    var resolvedLanguage: ResolvedLanguage { L10n.resolve(language) }
     private var anchor: UUID?
     private var observer: AnyCancellable?
     var handle: (Action) -> Void = { _ in }
@@ -32,15 +40,16 @@ final class ShelfState: ObservableObject {
         case boardEditor(Board?), deleteBoard(Board), settings, guide, stack([UUID]), close, pause, quit
         case popStack(Int), closeStack, undoStack, pasteAll, stackDropped([NSItemProvider])
     }
-    init(_ library: Library) {
+    init(_ library: Library, language: AppLanguage = L10n.preference()) {
         self.library = library
+        self.language = language
         observer = library.$index.dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
         refresh()
     }
     var filtered: Bool { !query.isEmpty || kind != nil || app != nil || days != nil }
     var selected: [UUID] { visible.map(\.id).filter(selection.contains) }
     func refresh() {
-        visible = library.results(board: board, query: query, kind: kind, app: app, since: days.flatMap { Calendar.current.date(byAdding: .day,value: -$0,to: Date()) })
+        visible = library.results(board: board, query: query, kind: kind, app: app, since: days.flatMap { Calendar.current.date(byAdding: .day,value: -$0,to: Date()) }, language: resolvedLanguage)
         let ids = Set(visible.map(\.id)); selection.formIntersection(ids)
         if focus.map(ids.contains) != true { focus = visible.first?.id }
         if selection.isEmpty, let focus { selection = [focus] }
@@ -87,7 +96,7 @@ final class ShelfState: ObservableObject {
         }
         return provider
     }
-    static let boardDragType = "io.github.0xallenchen.shelfpaste.board"
+    static let boardDragType = "com.openallen.shelfpaste.board"
     func boardProvider(_ id: UUID) -> NSItemProvider {
         let provider = NSItemProvider()
         provider.registerDataRepresentation(forTypeIdentifier:Self.boardDragType,visibility:.ownProcess) { done in
@@ -95,7 +104,7 @@ final class ShelfState: ObservableObject {
         }
         return provider
     }
-    static let dragType = "io.github.0xallenchen.shelfpaste.items"
+    static let dragType = "com.openallen.shelfpaste.items"
     func acceptDrop(_ providers: [NSItemProvider], on board: UUID, before target: UUID? = nil) -> Bool {
         if target == nil, let provider = providers.first(where:{ $0.hasItemConformingToTypeIdentifier(Self.boardDragType) }) {
             provider.loadDataRepresentation(forTypeIdentifier:Self.boardDragType) { [weak self] data,_ in

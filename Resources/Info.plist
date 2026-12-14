@@ -3,16 +3,24 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>ShelfPaste</string>
 <key>CFBundleDisplayName</key><string>ShelfPaste</string>
-<key>CFBundleIdentifier</key><string>io.github.0xallenchen.ShelfPaste</string>
+<key>CFBundleIdentifier</key><string>com.openallen.shelfpaste</string>
 <key>CFBundleExecutable</key><string>ShelfPaste</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>CFBundleVersion</key><string>1</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSMultipleInstancesProhibited</key><true/>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSHumanReadableCopyright</key><string>ShelfPaste</string>
-<key>NSPasteboardUsageDescription</key><string>ShelfPaste 使用剪贴板在这台 Mac 上保存复制历史，以便稍后检索和粘贴。</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key>
+<array>
+    <string>en</string>
+    <string>zh-Hans</string>
+</array>
+<key>NSHumanReadableCopyright</key><string>Copyright © 2026 Allen Chen. All rights reserved.</string>
+<key>NSPasteboardUsageDescription</key><string>ShelfPaste reads the clipboard to save your copy history locally on this Mac for quick search and pasting.</string>
 </dict></plist>

@@ -33,18 +33,16 @@
 
 Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or click the menu bar icon) from any app to slide open a visual shelf of everything you've copied. Pick a card with <kbd>←</kbd> / <kbd>→</kbd> or <kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd>, and press <kbd>Return</kbd> or double-click to paste right back into your active app.
 
-Built natively in SwiftUI & AppKit with **zero third-party dependencies** and **100% offline storage**.
-
-> **Note on UI Language:** The in-app interface is currently in Simplified Chinese, while visual card previews, icons, and standard macOS shortcuts keep daily workflows intuitive.
+Built natively in SwiftUI & AppKit with **zero third-party dependencies** and **100% offline storage**. Supports **English** and **Simplified Chinese** out of the box (follows your macOS system language automatically, or switch anytime in **Settings → General → Language**).
 
 ---
 
 ## Highlights
 
 - **Visual Bottom Shelf** — Horizontal card layout grouped by source app color & icon. Supports plain & rich text (RTF/RTFD/HTML), links, images, hex colors (`#RGB` / `#RRGGBB` / `#RRGGBBAA`), files, and PDFs. Drag the top edge to resize or collapse into **Compact Mode**.
-- **Pinboards (`收藏板`)** — Organize frequently used snippets, links, and assets into color-coded boards. Drag cards to pin or reorder; pinned clips stay safe even after history retention expires.
+- **Pinboards** — Organize frequently used snippets, links, and assets into color-coded boards. Drag cards to pin or reorder; pinned clips stay safe even after history retention expires.
 - **Instant Search & On-Device OCR** — Just start typing (or press <kbd>⌘</kbd><kbd>F</kbd>) to search across history and all pinboards. Filter by content type, source app, or date range (1 / 7 / 30 days). Apple Vision OCR indexes text inside newly copied images locally and lets you extract it.
-- **Sequential Paste Stack (`粘贴堆栈`)** — Queue multiple clips and paste them one by one with <kbd>⌘</kbd><kbd>V</kbd>, reorder via drag-and-drop, reverse order, toggle plain text, or paste everything at once with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>.
+- **Sequential Paste Stack** — Queue multiple clips and paste them one by one with <kbd>⌘</kbd><kbd>V</kbd>, reorder via drag-and-drop, reverse order, toggle plain text, or paste everything at once with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>.
 - **Fast Editing & Preview** — Quick Look any card with <kbd>Space</kbd> (including sandboxed web preview for links), rename (<kbd>⌘</kbd><kbd>R</kbd>), edit text or rotate/OCR images (<kbd>⌘</kbd><kbd>E</kbd>), create new text snippets (<kbd>⌘</kbd><kbd>N</kbd>), and undo edits/deletions (<kbd>⌘</kbd><kbd>Z</kbd>).
 - **Privacy First** — Zero network telemetry. Automatically skips concealed, transient, auto-generated, and 1Password pasteboard items, plus a customizable per-app ignore list and one-key recording pause (<kbd>⌘</kbd><kbd>T</kbd>).
 
@@ -116,9 +114,9 @@ New to clipboard managers? You only need 4 steps to get productive:
 1. **Copy as usual (`⌘C`)** — Copy text, screenshots, links, hex colors, or files from any app. ShelfPaste saves them locally in the background.
 2. **Open the shelf (`⇧⌘V`)** — Press <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> (or click the clipboard icon in the top menu bar) to slide up the bottom shelf.
 3. **Pick & paste (`Return` or `⌘1`–`⌘9`)** — Use <kbd>←</kbd> / <kbd>→</kbd> to choose a card and hit <kbd>Return</kbd> (or double-click / press <kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd>) to paste. Start typing anytime to search!
-4. **Pin favorites** — Drag frequently used snippets onto a pinboard tab (`重要` / `常用`) at the top of the shelf so they stay saved forever.
+4. **Pin favorites** — Drag frequently used snippets onto a pinboard tab (`Important` / `Frequent`) at the top of the shelf so they stay saved forever.
 
-> **Built-in Help:** Press <kbd>⌘</kbd><kbd>/</kbd> inside the shelf (or click **Menu Bar Icon → Right-click → 使用指南与快捷键…**) anytime to open the in-app Quick Guide & Shortcut Cheatsheet.
+> **Built-in Help:** Press <kbd>⌘</kbd><kbd>/</kbd> inside the shelf (or click **Menu Bar Icon → Right-click → Quick Guide & Shortcuts…**) anytime to open the in-app Quick Guide & Shortcut Cheatsheet.
 
 ---
 
@@ -126,11 +124,11 @@ New to clipboard managers? You only need 4 steps to get productive:
 
 When you launch ShelfPaste for the first time, a 3-step onboarding window walks you through:
 
-1. **Activation Shortcut** — Default is <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>. If another clipboard app (such as Paste) already occupies it, record a different shortcut right away, or open **Menu Bar Icon → Right-click → Settings (`设置…`) → Shortcuts (`快捷键`)** later.
+1. **Activation Shortcut** — Default is <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>. If another clipboard app (such as Paste) already occupies it, record a different shortcut right away, or open **Menu Bar Icon → Right-click → Settings… → Shortcuts** later.
 2. **History Retention** — Choose how long history is kept (`1`, `7`, `30`, `90`, `365` days, or `Forever`). Items pinned to any pinboard are never expired.
-3. **Direct Paste Permission (Optional)** — Click **"打开授权设置…"** to open macOS System Settings and allow ShelfPaste so <kbd>Return</kbd> or double-clicking pastes directly at your previous cursor position.
+3. **Direct Paste Permission (Optional)** — Click **"Open Permission Settings…"** to open macOS System Settings and allow ShelfPaste so <kbd>Return</kbd> or double-clicking pastes directly at your previous cursor position.
    - On **macOS 14–26**, this setting is under **System Settings → Privacy & Security → Accessibility**.
-   - On **newer macOS (macOS 27+)**, Apple renamed this pane for productivity apps to **System Settings → Privacy & Security → System & App Protection Override** (`系统与 App 保护覆盖`). That is completely normal — see [FAQ & Permissions](#faq--permissions) below.
+   - On **newer macOS (macOS 27+)**, Apple renamed this pane for productivity apps to **System Settings → Privacy & Security → System & App Protection Override**. That is completely normal — see [FAQ & Permissions](#faq--permissions) below.
    - **Skip if you prefer:** Without this permission, ShelfPaste still works smoothly — pressing <kbd>Return</kbd> copies the selected item back to your clipboard so you just press <kbd>⌘</kbd><kbd>V</kbd> manually.
 
 If macOS prompts to allow reading from the clipboard, click **Allow** to enable automatic history recording.
@@ -211,7 +209,7 @@ Alternatively, build directly from source with `./scripts/build.sh` (no quaranti
 <details>
 <summary><strong><code>⇧⌘V</code> conflicts with Paste or another app</strong></summary>
 
-Click the ShelfPaste clipboard icon in the top menu bar (or right-click it → **Settings / 设置…**), open the **Shortcuts (`快捷键`)** tab, and record any combination you prefer.
+Click the ShelfPaste clipboard icon in the top menu bar (or right-click it → **Settings…**), open the **Shortcuts** tab, and record any combination you prefer.
 
 </details>
 

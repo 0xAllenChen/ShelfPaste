@@ -11,7 +11,7 @@ struct Board: Codable, Equatable, Identifiable {
 
 struct LibraryIndex: Codable, Equatable {
     var clips: [Clip] = []
-    var boards: [Board] = [Board(name: "重要", color: 0), Board(name: "常用", color: 1)]
+    var boards: [Board] = [Board(name: L10n.defaultBoardImportant(), color: 0), Board(name: L10n.defaultBoardFrequent(), color: 1)]
 }
 
 final class Library: ObservableObject {
@@ -94,7 +94,7 @@ final class Library: ObservableObject {
             }
         }
     }
-    func results(board: UUID?, query: String, kind: ClipKind?, app: String?, since: Date?) -> [Clip] {
+    func results(board: UUID?, query: String, kind: ClipKind?, app: String?, since: Date?, language: ResolvedLanguage = L10n.current()) -> [Clip] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let searching = !q.isEmpty || kind != nil || app != nil || since != nil
         var clips: [Clip]
@@ -104,7 +104,7 @@ final class Library: ObservableObject {
         } else { clips = searching ? index.clips : index.clips.filter(\.inHistory) }
         return clips.filter { clip in
             (kind == nil || kind == clip.kind) && (app == nil || app == clip.source) && (since == nil || clip.date >= since!) &&
-            (q.isEmpty || [clip.title,clip.source,clip.text,clip.detail,clip.recognizedText ?? ""].contains { $0.localizedStandardContains(q) })
+            (q.isEmpty || [clip.title(for: language),clip.source,clip.text,clip.localizedDetail(for: language),clip.detail,clip.recognizedText ?? ""].contains { $0.localizedStandardContains(q) })
         }
     }
     func addBoard(_ name: String, color: Int) throws -> UUID {

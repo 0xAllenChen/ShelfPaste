@@ -51,9 +51,9 @@ struct Glass: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) { view.material = material }
 }
 
-func copyTime(_ date: Date, now: Date) -> String {
-    if now.timeIntervalSince(date) < 60 { return "刚刚" }
+func copyTime(_ date: Date, now: Date, language: ResolvedLanguage = L10n.current()) -> String {
+    if now.timeIntervalSince(date) < 60 { return L10n.justNow(language) }
     let formatter = RelativeDateTimeFormatter()
-    formatter.locale = Locale(identifier:"zh_CN"); formatter.unitsStyle = .full
+    formatter.locale = language.locale; formatter.unitsStyle = .full
     return formatter.localizedString(for:date,relativeTo:now)
 }
