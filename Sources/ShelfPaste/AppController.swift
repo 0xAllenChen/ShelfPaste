@@ -13,7 +13,33 @@ enum AppDistribution {
     #endif
 }
 
-final class ShelfPanel: NSPanel { override var canBecomeKey: Bool { true } }
+final class ShelfPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+
+    func animateEntrance(reduceMotion: Bool) {
+        guard let view = contentView, let layer = view.layer else { return }
+        layer.removeAnimation(forKey: "shelfEntrance")
+        guard !reduceMotion else { return }
+
+        // Animate only the presentation layer so immediate dismissal or resizing
+        // never leaves the window at an intermediate position.
+        let slide = CABasicAnimation(keyPath: "position.y")
+        slide.isAdditive = true
+        let distance = min(view.bounds.height * 0.55, 180)
+        slide.fromValue = view.superview?.isFlipped == true ? distance : -distance
+        slide.toValue = 0
+        slide.duration = 0.24
+        slide.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.25, 1)
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = 0.15
+        let entrance = CAAnimationGroup()
+        entrance.animations = [slide, fade]
+        entrance.duration = slide.duration
+        layer.add(entrance, forKey: "shelfEntrance")
+    }
+}
 
 final class AppController: NSObject, NSApplicationDelegate {
     let defaults: UserDefaults
@@ -82,11 +108,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         state.handle = { [weak self] action in self?.perform(action) }
         setupMenu()
         shelf = ShelfPanel(contentRect:.zero,styleMask:[.borderless],backing:.buffered,defer:false)
+        shelf.animationBehavior = .none
         shelf.isFloatingPanel = true; shelf.level = .popUpMenu; shelf.backgroundColor = .clear; shelf.isOpaque = false
         shelf.hasShadow = true; shelf.isReleasedWhenClosed = false; shelf.hidesOnDeactivate = false
         shelf.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
         shelf.title = L10n.shelfTitle(currentLanguage)
         shelf.contentView = NSHostingView(rootView:ShelfView(state:state,library:library,resize:{ [weak self] y,end in self?.resize(y,end) }))
+        shelf.contentView?.wantsLayer = true
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         status.button?.target = self; status.button?.action = #selector(statusClick)
         status.button?.sendAction(on:[.leftMouseUp,.rightMouseUp]); updateStatus()
@@ -160,8 +188,12 @@ final class AppController: NSObject, NSApplicationDelegate {
         let front = NSWorkspace.shared.frontmostApplication
         target = front != .current ? front : lastExternal
         poll(); state.showBoard(nil); state.quickKeys = false
+        state.presentationID = UUID()
         let height = min(max(136,defaults.double(forKey:"height")),screen.frame.height*0.8)
         shelf.setFrame(NSRect(x:screen.frame.minX,y:screen.frame.minY,width:screen.frame.width,height:height),display:true)
+        if !shelf.isVisible {
+            shelf.animateEntrance(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
         NSApp.activate(ignoringOtherApps:true); shelf.makeKeyAndOrderFront(nil)
     }
     func resize(_ y: CGFloat,_ end: Bool) {
@@ -282,7 +314,11 @@ final class AppController: NSObject, NSApplicationDelegate {
         do {
             let payloads = try ids.map(library.payload)
             guard Payload.write(payloads,to:clipboard,plain:plain) else { NSSound.beep(); return false }
-            lastCount = clipboard.changeCount; return true
+            lastCount = clipboard.changeCount
+            // Our own pasteboard changes skip poll(). Reuse the original records,
+            // even when the clipboard holds a plain-text or combined representation.
+            do { try library.promote(ids) } catch { library.notice = error.localizedDescription }
+            return true
         } catch { library.notice = error.localizedDescription; return false }
     }
     func postShortcut(_ code: CGKeyCode, to app: NSRunningApplication) {
@@ -315,6 +351,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
     func perform(_ action: ShelfState.Action) {
         switch action {
+        case let .recall(id):
+            guard shelf.isVisible, !pendingPaste, write([id], plain:false) else { return }
+            state.refresh()
         case let .paste(ids,plain): paste(ids,plain:plain)
         case let .copy(ids): paste(ids,plain:false,copyOnly:true)
         case .close: hideShelf(restore:true)

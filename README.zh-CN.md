@@ -140,6 +140,7 @@ cd ShelfPaste
 | 操作 | 快捷键或手势 |
 | --- | --- |
 | 显示或收起剪贴板面板 | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> / <kbd>Esc</kbd> |
+| 复制到系统剪贴板并移到历史首位，保持面板打开 | 单击卡片 |
 | 选中卡片 / 扩展多选 | <kbd>←</kbd> <kbd>→</kbd> / <kbd>⇧</kbd><kbd>←</kbd> <kbd>⇧</kbd><kbd>→</kbd>（或 <kbd>⇧</kbd> / <kbd>⌘</kbd> + 单击） |
 | 跳到首项 / 末项 / 全选 | <kbd>⌘</kbd><kbd>↑</kbd> / <kbd>⌘</kbd><kbd>↓</kbd> / <kbd>⌘</kbd><kbd>A</kbd> |
 | 粘贴 / 纯文本粘贴 | <kbd>Return</kbd> / <kbd>⇧</kbd><kbd>Return</kbd>（或双击） |

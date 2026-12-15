@@ -18,6 +18,7 @@ final class ShelfState: ObservableObject {
     @Published var focus: UUID?
     @Published var selection = Set<UUID>()
     @Published var visible: [Clip] = []
+    @Published var presentationID = UUID()
     @Published var quickKeys = false
     @Published var paused = false
     @Published var stack: [UUID] = []
@@ -36,7 +37,7 @@ final class ShelfState: ObservableObject {
     private var observer: AnyCancellable?
     var handle: (Action) -> Void = { _ in }
     enum Action {
-        case paste([UUID], Bool), copy([UUID]), preview(UUID), edit(UUID), rename(UUID), open(UUID), newText
+        case recall(UUID), paste([UUID], Bool), copy([UUID]), preview(UUID), edit(UUID), rename(UUID), open(UUID), newText
         case boardEditor(Board?), deleteBoard(Board), settings, guide, stack([UUID]), close, pause, quit
         case popStack(Int), closeStack, undoStack, pasteAll, stackDropped([NSItemProvider])
     }

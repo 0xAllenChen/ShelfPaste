@@ -7,6 +7,9 @@ bundle="dist/ShelfPaste.app"
 rm -rf "$bundle" dist/ShelfPaste-macOS.zip
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
+# Keep the original GitHub release identity so upgrades retain user preferences.
+BUNDLE_ID="io.github.0xallenchen.ShelfPaste"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$bundle/Contents/Info.plist"
 if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1 && [[ -f Resources/AppIcon.png ]]; then
     iconset="$(mktemp -d)/AppIcon.iconset"
     mkdir -p "$iconset"
@@ -35,9 +38,9 @@ if [[ -n "${BUILD_NUMBER:-}" ]]; then
 fi
 SIGN_ID="${CODE_SIGN_IDENTITY:--}"
 if [[ "$SIGN_ID" == "-" ]]; then
-    codesign --force --sign - --identifier com.openallen.shelfpaste "$bundle"
+    codesign --force --sign - --identifier "$BUNDLE_ID" "$bundle"
 else
-    codesign --force --options runtime --timestamp --sign "$SIGN_ID" --identifier com.openallen.shelfpaste "$bundle"
+    codesign --force --options runtime --timestamp --sign "$SIGN_ID" --identifier "$BUNDLE_ID" "$bundle"
 fi
 codesign --verify --strict "$bundle"
 /usr/bin/ditto -c -k --norsrc --noextattr --noacl --keepParent "$bundle" dist/ShelfPaste-macOS.zip

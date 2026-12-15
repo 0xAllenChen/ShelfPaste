@@ -180,12 +180,60 @@ private func isolatedLibrary() throws -> Library {
     controller.pause(); #expect(Payload.write([Payload(text:"Paused")],to:board,plain:false)); controller.poll(); controller.pause()
     #expect(Payload.write([Payload(text:"Second")],to:board,plain:false)); controller.poll()
     #expect(lib.index.clips.map(\.text) == ["Second","First"])
-    #expect(controller.write([first],plain:false)); controller.poll()
+    let second = try #require(lib.index.clips.first?.id)
+    #expect(controller.write([first],plain:false))
+    let replayed = lib.index
+    controller.poll()
     #expect(board.string(forType:.string) == "First")
-    #expect(lib.index.clips.map(\.text) == ["Second","First"])
-    controller.state.stackOpen = true; controller.addToStack([first,lib.index.clips[0].id])
+    #expect(lib.index.clips.map(\.id) == [first,second])
+    #expect(lib.index == replayed)
+    controller.state.stackOpen = true; controller.addToStack([first,second])
     controller.pasteStack(at:0); #expect(board.string(forType:.string) == "First")
     controller.pasteStack(at:0); #expect(board.string(forType:.string) == "Second"); #expect(!controller.state.stackOpen)
+}
+
+@Test @MainActor func recallPreservesPinOrderAndPayloadAcrossRelaunch() throws {
+    let board = NSPasteboard.withUniqueName(); defer { board.releaseGlobally() }
+    let lib = try isolatedLibrary(); defer { try? FileManager.default.removeItem(at:lib.directory) }
+    let old = Date(timeIntervalSince1970: 1000)
+    let a = try lib.capture(Payload(text:"A"),source:"Notes",bundleID:"notes",now:old)
+    let b = try lib.capture(Payload(text:"B"),source:"Notes",bundleID:"notes",now:old)
+    let pinboard = lib.index.boards[0].id
+    try lib.pin([b,a], to:pinboard)
+    try lib.rename(a, to:"My note")
+    try lib.expire(olderThan:Date())
+    let c = try lib.capture(Payload(text:"C"),source:"Mail",bundleID:"mail")
+    let controller = AppController(clipboard:board)
+    controller.library = lib; controller.state = ShelfState(lib)
+    controller.state.showBoard(pinboard)
+    controller.state.move(1,extend:false)
+    #expect(board.string(forType:.string) == nil)
+    #expect(controller.write([a,b],plain:true))
+    #expect(board.string(forType:.string) == "A\nB")
+    let saved = try Library(at:lib.directory)
+    #expect(saved.index.clips.map(\.id) == [a,b,c])
+    #expect(saved.index.clips.allSatisfy { $0.inHistory })
+    #expect(saved.index.clips[0].date > old)
+    #expect(saved.index.clips[0].name == "My note")
+    #expect(saved.index.clips[0].source == "Notes")
+    #expect(saved.index.boards[0].members == [b,a])
+    #expect(try saved.payload(a) == Payload(text:"A"))
+    #expect(!controller.write([c,UUID()],plain:false))
+    #expect(lib.index == saved.index)
+    #expect(board.string(forType:.string) == "A\nB")
+}
+
+@Test @MainActor func shelfEntranceRespectsReducedMotionAndKeepsFrame() throws {
+    let rect = NSRect(x:0,y:0,width:800,height:320)
+    let panel = ShelfPanel(contentRect:rect,styleMask:.borderless,backing:.buffered,defer:false)
+    panel.contentView?.wantsLayer = true
+    let layer = try #require(panel.contentView?.layer)
+    panel.animateEntrance(reduceMotion:false)
+    #expect(layer.animation(forKey:"shelfEntrance") != nil)
+    #expect(panel.frame == rect)
+    panel.animateEntrance(reduceMotion:true)
+    #expect(layer.animation(forKey:"shelfEntrance") == nil)
+    #expect(panel.frame == rect)
 }
 
 @Test @MainActor func openAccessibilitySettingsRoutesAndFallsBack() throws {

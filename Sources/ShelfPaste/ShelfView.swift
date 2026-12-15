@@ -6,6 +6,8 @@ struct ShelfView: View {
     @ObservedObject var library: Library
     @FocusState private var inSearch: Bool
     @ViewState private var targetBoard: UUID?
+    @ViewState private var recallCandidate: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var resize: (CGFloat, Bool) -> Void
 
     var body: some View {
@@ -45,8 +47,11 @@ struct ShelfView: View {
                                 }
                             }.padding(.horizontal,20).padding(.vertical,7)
                         }.scrollIndicators(.hidden)
-                            .onChange(of: state.focus) { _,id in if let id { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) } } }
-                    }
+                            .onChange(of: [state.focus, state.visible.first?.id]) { _,_ in
+                                guard let id = state.focus else { return }
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                            }
+                    }.id(state.presentationID)
                 }
             }.background(Glass(material:.popover))
                 .clipShape(RoundedRectangle(cornerRadius:12))
@@ -67,9 +72,22 @@ struct ShelfView: View {
             .overlay(RoundedRectangle(cornerRadius:15).stroke(state.selection.contains(clip.id) ? Color.accentColor : .clear,lineWidth:3)
                 .padding(-4))
             .contentShape(RoundedRectangle(cornerRadius:12))
-            .onTapGesture(count:2) { state.select(clip.id); state.handle(.paste([clip.id], Shortcut.flags(NSEvent.modifierFlags) & UserDefaults.standard.integer(forKey:"plainModifier") != 0)) }
+            // Highlight immediately, but wait for the double-click recognizer
+            // before moving a card away from the pointer.
+            .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
+                switch tap {
+                case .first:
+                    let plain = Shortcut.flags(NSEvent.modifierFlags) & UserDefaults.standard.integer(forKey:"plainModifier") != 0
+                    state.handle(.paste([clip.id], plain))
+                case .second:
+                    guard recallCandidate == clip.id, state.focus == clip.id, state.selection == [clip.id] else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { state.handle(.recall(clip.id)) }
+                }
+            })
             .simultaneousGesture(TapGesture().onEnded {
-                let flags = NSEvent.modifierFlags; state.select(clip.id,extend:flags.contains(.shift),toggle:flags.contains(.command))
+                let flags = NSEvent.modifierFlags
+                recallCandidate = flags.intersection([.command, .shift]).isEmpty ? clip.id : nil
+                state.select(clip.id,extend:flags.contains(.shift),toggle:flags.contains(.command))
             })
             .onDrag { state.dragProvider(clip.id) }
             .onDrop(of:state.board != nil && !state.filtered ? [ShelfState.dragType] : [],isTargeted:nil) { providers in

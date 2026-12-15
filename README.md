@@ -140,6 +140,7 @@ If macOS prompts to allow reading from the clipboard, click **Allow** to enable 
 | Action | Shortcut / Gesture |
 | --- | --- |
 | Show / hide clipboard shelf | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> / <kbd>Esc</kbd> |
+| Copy to the clipboard and move to the front of history while keeping the shelf open | Click a card |
 | Select card / extend selection | <kbd>←</kbd> <kbd>→</kbd> / <kbd>⇧</kbd><kbd>←</kbd> <kbd>⇧</kbd><kbd>→</kbd> (or <kbd>⇧</kbd> / <kbd>⌘</kbd> + Click) |
 | Jump to first / last card / select all | <kbd>⌘</kbd><kbd>↑</kbd> / <kbd>⌘</kbd><kbd>↓</kbd> / <kbd>⌘</kbd><kbd>A</kbd> |
 | Paste / paste as plain text | <kbd>Return</kbd> / <kbd>⇧</kbd><kbd>Return</kbd> (or double-click) |

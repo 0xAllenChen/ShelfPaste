@@ -71,6 +71,25 @@ final class Library: ObservableObject {
         try save(next)
         return clip.id
     }
+    func promote(_ ids: [UUID], now: Date = Date()) throws {
+        let selected = Set(ids)
+        var moving: [UUID: Clip] = [:]
+        var next = index
+        next.clips.removeAll { clip in
+            guard selected.contains(clip.id) else { return false }
+            moving[clip.id] = clip
+            return true
+        }
+        // Keep clipboard order, including selections from manually sorted pinboards.
+        let recent = ids.compactMap { id -> Clip? in
+            guard var clip = moving.removeValue(forKey: id) else { return nil }
+            clip.date = now
+            clip.inHistory = true
+            return clip
+        }
+        next.clips.insert(contentsOf: recent, at: 0)
+        try save(next)
+    }
     func recognize(_ id: UUID) {
         guard let clip = index.clips.first(where: { $0.id == id }), clip.kind == .image, clip.recognizedText == nil,
               pendingOCR.insert(id).inserted else { return }
